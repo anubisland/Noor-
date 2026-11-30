@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, I18nManager } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { BorderRadius, Fonts, Spacing } from '../../constants/theme';
@@ -25,11 +25,6 @@ export default function AudioPlayer({
 }: AudioPlayerProps) {
   const { colors } = useTheme();
 
-  // The RTL root view mirrors glyphs on native. Cancel that for these two icons
-  // so the arrow direction is identical on web and Android: next → ▶ (right),
-  // previous → ◀ (left), exactly as requested.
-  const glyphMirror = I18nManager.isRTL ? [{ scaleX: -1 }] : [];
-
   return (
     <View style={[styles.container, { backgroundColor: colors.primary }]}>
       <View style={styles.info}>
@@ -38,16 +33,18 @@ export default function AudioPlayer({
       </View>
 
       <View style={styles.controls}>
-        <TouchableOpacity onPress={onPrevious} style={styles.controlBtn}>
-          <Ionicons name="play-back" size={22} color="#FFF" style={{ transform: glyphMirror }} />
+        {/* Next: appears on the right, arrow points right (fixed across RTL/LTR). */}
+        <TouchableOpacity onPress={onNext} style={styles.controlBtn}>
+          <Text style={styles.arrowGlyph}>{"▶"}</Text>
         </TouchableOpacity>
 
         <TouchableOpacity onPress={isPlaying ? onPause : onPlay} style={styles.playBtn}>
           <Ionicons name={isPlaying ? 'pause' : 'play'} size={28} color={colors.primary} />
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={onNext} style={styles.controlBtn}>
-          <Ionicons name="play-forward" size={22} color="#FFF" style={{ transform: glyphMirror }} />
+        {/* Previous: appears on the left, arrow points left (fixed across RTL/LTR). */}
+        <TouchableOpacity onPress={onPrevious} style={styles.controlBtn}>
+          <Text style={styles.arrowGlyph}>{"◀"}</Text>
         </TouchableOpacity>
       </View>
 
@@ -104,6 +101,13 @@ const styles = StyleSheet.create({
   },
   controlBtn: {
     padding: Spacing.sm,
+  },
+  arrowGlyph: {
+    color: '#FFF',
+    fontSize: 20,
+    lineHeight: 24,
+    width: 24,
+    textAlign: 'center',
   },
   playBtn: {
     width: 50,

@@ -44,7 +44,14 @@ export default function HomeScreen() {
 
   const shareDailyVerse = () => {
     const appName = Platform.OS === 'web' ? 'نور القرآن الكريم' : 'زاد القرآن الكريم';
-    const message = `${dailyVerse.arabic}\n\nسورة ${dailyVerse.surah} - الآية ${dailyVerse.ayah}\n\n— ${appName}`;
+    const tafsir = getDailyTafsir();
+    const message = [
+      dailyVerse.arabic,
+      `سورة ${dailyVerse.surah} - الآية ${dailyVerse.ayah}`,
+      dailyVerse.translation ? `الترجمة: ${dailyVerse.translation}` : '',
+      tafsir ? `التفسير (${tafsir.source}): ${tafsir.text}` : '',
+      `— ${appName}`,
+    ].filter(Boolean).join('\n\n');
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
     Linking.openURL(url).catch(() => {
       // Fallback to the native share sheet if WhatsApp is unavailable.

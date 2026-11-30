@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, I18nManager, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, Dimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -92,10 +92,6 @@ export default function SurahScreen() {
 
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
   const surahAyahs = quranData.find((s) => s.id === surahId)?.ayahs || [];
-
-  // The RTL root view mirrors glyphs on native. Cancel that for directional
-  // arrows so their pointing is identical on web and Android.
-  const glyphMirror = I18nManager.isRTL ? [{ scaleX: -1 }] : [];
 
   const surahPages = useMemo(() => {
     const pagesSet = new Set<number>();
@@ -491,7 +487,7 @@ export default function SurahScreen() {
               disabled={surahId >= 114}
               onPress={handleNextSurah}
             >
-              <Ionicons name="arrow-forward" size={16} color={surahId >= 114 ? '#9CA3AF' : '#1B7F5A'} style={{ transform: glyphMirror }} />
+              <Text style={{ color: surahId >= 114 ? '#9CA3AF' : '#1B7F5A', fontSize: 13, lineHeight: 16 }}>{"▶"}</Text>
               <Text style={[styles.toolbarPillText, { color: surahId >= 114 ? '#9CA3AF' : '#1B7F5A' }]}>
                 التالية
               </Text>
@@ -539,7 +535,7 @@ export default function SurahScreen() {
               <Text style={[styles.toolbarPillText, { color: surahId <= 1 ? '#9CA3AF' : '#1B7F5A' }]}>
                 السابقة
               </Text>
-              <Ionicons name="arrow-back" size={16} color={surahId <= 1 ? '#9CA3AF' : '#1B7F5A'} style={{ transform: glyphMirror }} />
+              <Text style={{ color: surahId <= 1 ? '#9CA3AF' : '#1B7F5A', fontSize: 13, lineHeight: 16 }}>{"◀"}</Text>
             </TouchableOpacity>
           </View>
         ) : (
@@ -630,6 +626,9 @@ export default function SurahScreen() {
             viewMode === 'mushaf' ? styles.visibleView : styles.invisibleView,
           ]}
         >
+          <Text style={[styles.hintText, { color: colors.textSecondary }]}>
+            اضغط على أي صفحة للبحث داخل المصحف
+          </Text>
           <FlatList
             ref={mushafFlatListRef}
             data={surahPages}
@@ -697,6 +696,10 @@ export default function SurahScreen() {
                     </Text>
                   </View>
                 )}
+
+                <Text style={[styles.hintText, { color: colors.textSecondary }]}>
+                  اضغط على أي آية لإظهار خياراتها: تشغيل • تفسير • ترجمة • حفظ • بحث
+                </Text>
               </View>
             }
             onScrollToIndexFailed={(info) => {
@@ -990,6 +993,13 @@ const styles = StyleSheet.create({
   bismillahText: { fontSize: Fonts.sizes.quran, fontFamily: Fonts.arabic.quran },
   listHeaderWrap: {
     paddingBottom: Spacing.sm,
+  },
+  hintText: {
+    fontSize: 10,
+    textAlign: 'center',
+    paddingVertical: 6,
+    paddingHorizontal: Spacing.md,
+    opacity: 0.75,
   },
   toolbarContainer: {
     flexDirection: 'row',
