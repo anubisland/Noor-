@@ -702,6 +702,12 @@ export default function SurahScreen() {
             viewMode === 'list' ? styles.visibleView : styles.invisibleView,
           ]}
         >
+          {/* Fixed hint bar (does NOT scroll with the list) */}
+          <View style={[styles.listHintFixed, { backgroundColor: colors.background, borderBottomColor: colors.borderLight }]}>
+            <Text style={[styles.hintText, { color: colors.textSecondary }]}>
+              اضغط على أي آية لإظهار خياراتها: تشغيل • تفسير • ترجمة • حفظ • بحث
+            </Text>
+          </View>
           <FlatList
             ref={flatListRef}
             data={surahAyahs}
@@ -722,14 +728,10 @@ export default function SurahScreen() {
                 {surahId !== 1 && surahId !== 9 && (
                   <View style={[styles.bismillah, { backgroundColor: '#EAF6EE', borderColor: '#C6E7D0', borderWidth: 1 }]}>
                     <Text style={[styles.bismillahText, { color: colors.primary }]}>
-                      بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ
+                      بِسْمِ ٱللّّٰهِ ٱلرَّّحْمٰنِ ٱلرَّحِيمِ
                     </Text>
                   </View>
                 )}
-
-                <Text style={[styles.hintText, { color: colors.textSecondary }]}>
-                  اضغط على أي آية لإظهار خياراتها: تشغيل • تفسير • ترجمة • حفظ • بحث
-                </Text>
               </View>
             }
             onScrollToIndexFailed={(info) => {
@@ -1036,9 +1038,18 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '700',
     textAlign: 'center',
+    writingDirection: 'rtl',
+  },
+  listHintFixed: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 6,
+    alignItems: 'center',
     paddingVertical: 8,
     paddingHorizontal: Spacing.md,
-    opacity: 0.95,
+    borderBottomWidth: 1,
   },
   pageHintOverlay: {
     position: 'absolute',
@@ -1133,7 +1144,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   bannerText: { fontSize: Fonts.sizes.sm },
-  listContent: { paddingVertical: Spacing.md, paddingBottom: 120 },
+  listContent: { paddingVertical: Spacing.md, paddingTop: 42, paddingBottom: 120 },
   modalOverlay: { flex: 1, backgroundColor: 'rgba(0,0,0,0.5)', justifyContent: 'center', alignItems: 'center' },
   settingsPanel: { width: '85%', borderRadius: BorderRadius.xl, padding: Spacing.xl, gap: Spacing.md },
   settingsTitle: { fontSize: Fonts.sizes.xl, fontWeight: '700', textAlign: 'center', marginBottom: Spacing.sm },

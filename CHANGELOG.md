@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.9] - 2026-11-30
+
+### Fixed
+- **تلميح «آية آية»**: نقله من رأس القائمة (كان يختفي عند التمرير/تغيير الصفحة) إلى **شريط ثابت أعلى المحتوى** بخلفية وحدّ سفلي، فيبقى ظاهرًا دائمًا مع شريط الأدوات العلوي.
+
 ## [2.3.8] - 2026-11-30
 
 ### Fixed
