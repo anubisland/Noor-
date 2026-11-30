@@ -1,5 +1,5 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, I18nManager } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { BorderRadius, Fonts, Spacing } from '../../constants/theme';
@@ -25,6 +25,11 @@ export default function AudioPlayer({
 }: AudioPlayerProps) {
   const { colors } = useTheme();
 
+  // The RTL root view mirrors glyphs on native. Cancel that for these two icons
+  // so the arrow direction is identical on web and Android: next → ▶ (right),
+  // previous → ◀ (left), exactly as requested.
+  const glyphMirror = I18nManager.isRTL ? [{ scaleX: -1 }] : [];
+
   return (
     <View style={[styles.container, { backgroundColor: colors.primary }]}>
       <View style={styles.info}>
@@ -34,7 +39,7 @@ export default function AudioPlayer({
 
       <View style={styles.controls}>
         <TouchableOpacity onPress={onPrevious} style={styles.controlBtn}>
-          <Ionicons name="play-forward" size={22} color="#FFF" />
+          <Ionicons name="play-back" size={22} color="#FFF" style={{ transform: glyphMirror }} />
         </TouchableOpacity>
 
         <TouchableOpacity onPress={isPlaying ? onPause : onPlay} style={styles.playBtn}>
@@ -42,7 +47,7 @@ export default function AudioPlayer({
         </TouchableOpacity>
 
         <TouchableOpacity onPress={onNext} style={styles.controlBtn}>
-          <Ionicons name="play-back" size={22} color="#FFF" />
+          <Ionicons name="play-forward" size={22} color="#FFF" style={{ transform: glyphMirror }} />
         </TouchableOpacity>
       </View>
 

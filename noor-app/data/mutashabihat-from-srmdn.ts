@@ -17,14 +17,14 @@ export interface SrmdnCategory {
 }
 
 export const srmdnCategories: SrmdnCategory[] = [
-  { id: 'lafzi', name: 'لفظي', nameEn: 'Verbal', color: '#2980B9' },
-  { id: 'word_swap', name: 'تبديل كلمات', nameEn: 'Word Swap', color: '#E67E22' },
-  { id: 'addition_omission', name: 'زيادة ونقص', nameEn: 'Addition/Omission', color: '#27AE60' },
-  { id: 'context_shift', name: 'تحول السياق', nameEn: 'Context Shift', color: '#8E44AD' },
-  { id: 'structural', name: 'تركيبي', nameEn: 'Structural', color: '#F39C12' },
-  { id: 'order_change', name: 'تغيير الترتيب', nameEn: 'Order Change', color: '#E74C3C' },
-  { id: 'ending_variation', name: 'اختلاف الخاتمة', nameEn: 'Ending Variation', color: '#16A085' },
-  { id: 'pronoun_shift', name: 'تحول الضمير', nameEn: 'Pronoun Shift', color: '#D35400' },
+  { id: 'lafzi', name: 'تقارب لفظي', nameEn: 'Verbal Closeness', color: '#2980B9' },
+  { id: 'word_swap', name: 'اختلاف الصيغة', nameEn: 'Different Word Form', color: '#E67E22' },
+  { id: 'addition_omission', name: 'تفصيل وإيجاز', nameEn: 'Elaboration & Brevity', color: '#27AE60' },
+  { id: 'context_shift', name: 'اختلاف السياق', nameEn: 'Different Context', color: '#8E44AD' },
+  { id: 'structural', name: 'اختلاف بنيوي', nameEn: 'Structural Difference', color: '#F39C12' },
+  { id: 'order_change', name: 'ترتيب مختلف', nameEn: 'Different Order', color: '#E74C3C' },
+  { id: 'ending_variation', name: 'فواصل مختلفة', nameEn: 'Different Endings', color: '#16A085' },
+  { id: 'pronoun_shift', name: 'اختلاف الضمير', nameEn: 'Pronoun Variation', color: '#D35400' },
 ];
 
 // Curated pairs with human-readable notes explaining the differences

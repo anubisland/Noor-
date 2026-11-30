@@ -1,83 +1,25 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, Dimensions, Image, I18nManager, useWindowDimensions } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, Dimensions, Image, I18nManager, useWindowDimensions, Modal, Linking, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
-import Svg, { Polygon, Line, Circle, G } from 'react-native-svg';
+import ArabesquePattern from '../../components/home/ArabesquePattern';
 import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
 import { useHifz } from '../../context/HifzContext';
 import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText } from '../../constants/theme';
-
-// Authentic Islamic 8-Pointed Star Arabesque Lattice Vector Component
-const ArabesquePattern = () => {
-  const R = 17;
-  const r = 8.5;
-  const stars: { cx: number; cy: number }[] = [];
-  for (let row = 0; row < 3; row++) {
-    for (let col = 0; col < 8; col++) {
-      stars.push({ cx: col * 55 + 20, cy: row * 55 + 25 });
-    }
-  }
-
-  return (
-    <Svg
-      width="100%"
-      height="100%"
-      viewBox="0 0 420 160"
-      preserveAspectRatio="none"
-      style={StyleSheet.absoluteFill}
-    >
-      {/* Background interconnecting geometric lines */}
-      <G stroke="#E5C158" strokeWidth="0.8" strokeOpacity="0.18">
-        {stars.map((s, idx) => (
-          <React.Fragment key={`line-${idx}`}>
-            <Line x1={s.cx - 27} y1={s.cy} x2={s.cx + 27} y2={s.cy} />
-            <Line x1={s.cx} y1={s.cy - 27} x2={s.cx} y2={s.cy + 27} />
-            <Line x1={s.cx - 20} y1={s.cy - 20} x2={s.cx + 20} y2={s.cy + 20} />
-            <Line x1={s.cx - 20} y1={s.cy + 20} x2={s.cx + 20} y2={s.cy - 20} />
-          </React.Fragment>
-        ))}
-      </G>
-
-      {/* 8-pointed Islamic stars (نجمة ثمانية إسلامية) */}
-      {stars.map((s, idx) => {
-        let pts = [];
-        for (let i = 0; i < 16; i++) {
-          const rad = (i * Math.PI) / 8;
-          const radius = i % 2 === 0 ? R : r;
-          const x = (s.cx + radius * Math.cos(rad)).toFixed(1);
-          const y = (s.cy + radius * Math.sin(rad)).toFixed(1);
-          pts.push(`${x},${y}`);
-        }
-        return (
-          <G key={`star-${idx}`}>
-            <Polygon
-              points={pts.join(' ')}
-              fill="#E5C158"
-              fillOpacity="0.08"
-              stroke="#E5C158"
-              strokeWidth="0.9"
-              strokeOpacity="0.28"
-            />
-            <Circle cx={s.cx} cy={s.cy} r={2.2} fill="#E5C158" fillOpacity="0.35" />
-          </G>
-        );
-      })}
-    </Svg>
-  );
-};
+import { getTafsirForAyah } from '../../data/tafsir';
 
 const { width } = Dimensions.get('window');
 
 const DAILY_VERSES = [
-  { arabic: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا', translation: 'Indeed, with hardship comes ease.', surah: 'الشرح', ayah: 6 },
-  { arabic: 'وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ', translation: 'And whoever relies upon Allah - then He is sufficient for him.', surah: 'الطلاق', ayah: 3 },
-  { arabic: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', translation: 'Our Lord, give us good in this world and good in the Hereafter and protect us from the punishment of the Fire.', surah: 'البقرة', ayah: 201 },
-  { arabic: 'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ', translation: 'So remember Me; I will remember you. And be grateful to Me and do not deny Me.', surah: 'البقرة', ayah: 152 },
-  { arabic: 'وَقُل رَّبِّ زِدْنِي عِلْمًا', translation: 'And say: My Lord, increase me in knowledge.', surah: 'طه', ayah: 114 },
-  { arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا', translation: 'Allah does not burden a soul beyond that it can bear.', surah: 'البقرة', ayah: 286 },
-  { arabic: 'وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ', translation: 'And your Lord is going to give you, and you will be satisfied.', surah: 'الضحى', ayah: 5 },
+  { arabic: 'إِنَّ مَعَ الْعُسْرِ يُسْرًا', translation: 'Indeed, with hardship comes ease.', surah: 'الشرح', surahId: 94, ayah: 6 },
+  { arabic: 'وَمَن يَتَوَكَّلْ عَلَى اللَّهِ فَهُوَ حَسْبُهُ', translation: 'And whoever relies upon Allah - then He is sufficient for him.', surah: 'الطلاق', surahId: 65, ayah: 3 },
+  { arabic: 'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ', translation: 'Our Lord, give us good in this world and good in the Hereafter and protect us from the punishment of the Fire.', surah: 'البقرة', surahId: 2, ayah: 201 },
+  { arabic: 'فَاذْكُرُونِي أَذْكُرْكُمْ وَاشْكُرُوا لِي وَلَا تَكْفُرُونِ', translation: 'So remember Me; I will remember you. And be grateful to Me and do not deny Me.', surah: 'البقرة', surahId: 2, ayah: 152 },
+  { arabic: 'وَقُل رَّبِّ زِدْنِي عِلْمًا', translation: 'And say: My Lord, increase me in knowledge.', surah: 'طه', surahId: 20, ayah: 114 },
+  { arabic: 'لَا يُكَلِّفُ اللَّهُ نَفْسًا إِلَّا وُسْعَهَا', translation: 'Allah does not burden a soul beyond that it can bear.', surah: 'البقرة', surahId: 2, ayah: 286 },
+  { arabic: 'وَلَسَوْفَ يُعْطِيكَ رَبُّكَ فَتَرْضَىٰ', translation: 'And your Lord is going to give you, and you will be satisfied.', surah: 'الضحى', surahId: 93, ayah: 5 },
 ];
 
 export default function HomeScreen() {
@@ -89,6 +31,26 @@ export default function HomeScreen() {
   const { stats, getDueReviews } = useHifz();
   const router = useRouter();
   const [dailyVerse, setDailyVerse] = useState(DAILY_VERSES[0]);
+  const [showTafsirModal, setShowTafsirModal] = useState(false);
+
+  // Shortest tafsir first (الجلالين), fall back to الميسر when unavailable.
+  const getDailyTafsir = (): { text: string; source: string } | null => {
+    const jalalayn = getTafsirForAyah(dailyVerse.surahId, dailyVerse.ayah, 'jalalayn');
+    if (jalalayn && jalalayn.trim()) return { text: jalalayn, source: 'تفسير الجلالين' };
+    const muyassar = getTafsirForAyah(dailyVerse.surahId, dailyVerse.ayah, 'muyassar');
+    if (muyassar && muyassar.trim()) return { text: muyassar, source: 'التفسير الميسر' };
+    return null;
+  };
+
+  const shareDailyVerse = () => {
+    const appName = Platform.OS === 'web' ? 'نور القرآن الكريم' : 'زاد القرآن الكريم';
+    const message = `${dailyVerse.arabic}\n\nسورة ${dailyVerse.surah} - الآية ${dailyVerse.ayah}\n\n— ${appName}`;
+    const url = `https://wa.me/?text=${encodeURIComponent(message)}`;
+    Linking.openURL(url).catch(() => {
+      // Fallback to the native share sheet if WhatsApp is unavailable.
+      Share.share({ message }).catch(() => {});
+    });
+  };
 
   useEffect(() => {
     const dayIndex = new Date().getDate() % DAILY_VERSES.length;
@@ -190,6 +152,18 @@ export default function HomeScreen() {
         cardBg: '#FEF4E8',
         borderColor: 'rgba(217, 119, 6, 0.22)',
         route: '/bookmarks' as const,
+      },
+    ],
+    // Row 4 — Concordance of Quran words (فهرس ألفاظ القرآن)
+    [
+      {
+        id: 'concordance',
+        title: 'فهرس ألفاظ القرآن',
+        icon: 'albums' as const,
+        color: '#0E7C86',
+        cardBg: '#ECFBFC',
+        borderColor: 'rgba(14, 124, 134, 0.22)',
+        route: '/concordance' as const,
       },
     ],
   ];
@@ -305,6 +279,27 @@ export default function HomeScreen() {
               سورة {dailyVerse.surah} - آية {dailyVerse.ayah}
             </Text>
           </View>
+
+          {/* Bottom actions: تفسير الآية (right) + مشاركة (left) */}
+          <View style={styles.dailyVerseActions}>
+            <TouchableOpacity
+              style={[styles.dailyActionBtn, { backgroundColor: '#0E5A38' }]}
+              onPress={() => setShowTafsirModal(true)}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="book-outline" size={16} color="#FFF" />
+              <Text style={styles.dailyActionText}>تفسير الآية</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.dailyActionBtn, { backgroundColor: '#25D366' }]}
+              onPress={shareDailyVerse}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="logo-whatsapp" size={16} color="#FFF" />
+              <Text style={styles.dailyActionText}>مشاركة</Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
         {/* Last Read - Distinct Refreshing Mint Tone */}
@@ -342,6 +337,24 @@ export default function HomeScreen() {
           </TouchableOpacity>
         )}
 
+        {/* Full-width Search Bar — moved up between متابعة القراءة and الأقسام */}
+        <TouchableOpacity
+          style={[
+            styles.fullWidthSearchCard,
+            { backgroundColor: colors.surface, borderColor: colors.borderLight },
+            Shadows.sm,
+          ]}
+          onPress={() => router.push('/search')}
+          activeOpacity={0.7}
+        >
+          <View style={styles.searchInnerRow}>
+            <Ionicons name="search" size={22} color={colors.primary} />
+            <Text style={[styles.fullWidthSearchPlaceholder, { color: colors.textSecondary }]}>
+              ابحث عن آية أو كلمة أو جزء من اسم سورة...
+            </Text>
+          </View>
+        </TouchableOpacity>
+
         {/* Features Grid - 3x3 Symmetrical Rows with Calm Soft Color Palettes */}
         <View style={styles.sectionHeaderWrapper}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>الأقسام</Text>
@@ -373,24 +386,6 @@ export default function HomeScreen() {
           ))}
         </View>
 
-        {/* Full-width Search Bar across page */}
-        <TouchableOpacity
-          style={[
-            styles.fullWidthSearchCard,
-            { backgroundColor: colors.surface, borderColor: colors.borderLight },
-            Shadows.sm,
-          ]}
-          onPress={() => router.push('/search')}
-          activeOpacity={0.7}
-        >
-          <View style={styles.searchInnerRow}>
-            <Ionicons name="search" size={22} color={colors.primary} />
-            <Text style={[styles.fullWidthSearchPlaceholder, { color: colors.textSecondary }]}>
-              ابحث في آيات القرآن الكريم والتفاسير والموضوعات...
-            </Text>
-          </View>
-        </TouchableOpacity>
-
         {/* Stats */}
         <View style={styles.sectionHeaderWrapper}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>إحصائياتك</Text>
@@ -419,6 +414,40 @@ export default function HomeScreen() {
 
         <View style={{ height: 30 }} />
       </ScrollView>
+
+      {/* Verse Tafsir Modal (shortest tafsir) */}
+      <Modal visible={showTafsirModal} transparent animationType="fade" onRequestClose={() => setShowTafsirModal(false)}>
+        <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowTafsirModal(false)}>
+          <View style={styles.tafsirSheet} onStartShouldSetResponder={() => true}>
+            <View style={styles.tafsirSheetHeader}>
+              <Text style={styles.tafsirSheetTitle}>تفسير الآية</Text>
+              <TouchableOpacity onPress={() => setShowTafsirModal(false)} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+                <Ionicons name="close-circle" size={26} color="#9CA3AF" />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.tafsirAyahText}>{dailyVerse.arabic}</Text>
+            <Text style={styles.tafsirRef}>سورة {dailyVerse.surah} - الآية {dailyVerse.ayah}</Text>
+
+            <ScrollView style={styles.tafsirBody}>
+              {(() => {
+                const t = getDailyTafsir();
+                if (!t) {
+                  return (
+                    <Text style={styles.tafsirEmpty}>لا يتوفر تفسير مختصر لهذه الآية حاليًا.</Text>
+                  );
+                }
+                return (
+                  <>
+                    <Text style={styles.tafsirSourceLabel}>{t.source}</Text>
+                    <Text style={styles.tafsirBodyText}>{t.text}</Text>
+                  </>
+                );
+              })()}
+            </ScrollView>
+          </View>
+        </TouchableOpacity>
+      </Modal>
     </View>
   );
 }
@@ -635,6 +664,90 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontWeight: '800',
     color: '#874D0E',
+  },
+  dailyVerseActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: Spacing.md,
+  },
+  dailyActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: BorderRadius.md,
+  },
+  dailyActionText: {
+    color: '#FFF',
+    fontSize: 14,
+    fontWeight: '800',
+  },
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: Spacing.lg,
+  },
+  tafsirSheet: {
+    width: '100%',
+    maxWidth: 480,
+    maxHeight: '80%',
+    backgroundColor: '#FFFFFF',
+    borderRadius: BorderRadius.lg,
+    padding: Spacing.lg,
+  },
+  tafsirSheetHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
+  },
+  tafsirSheetTitle: {
+    fontSize: 18,
+    fontWeight: '900',
+    color: '#0E5A38',
+  },
+  tafsirAyahText: {
+    fontFamily: Fonts.arabic.quran,
+    fontSize: 22,
+    lineHeight: 42,
+    textAlign: 'center',
+    color: '#0F172A',
+    marginBottom: Spacing.xs,
+  },
+  tafsirRef: {
+    fontSize: 13,
+    fontWeight: '800',
+    textAlign: 'center',
+    color: '#874D0E',
+    marginBottom: Spacing.md,
+  },
+  tafsirBody: { maxHeight: 420 },
+  tafsirSourceLabel: {
+    fontSize: 14,
+    fontWeight: '900',
+    color: '#B8860B',
+    marginBottom: Spacing.xs,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+  },
+  tafsirBodyText: {
+    fontSize: 17,
+    lineHeight: 32,
+    color: '#1F2937',
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+  },
+  tafsirEmpty: {
+    fontSize: 15,
+    color: '#6B7280',
+    textAlign: 'center',
+    paddingVertical: Spacing.lg,
   },
   lastReadCard: {
     marginHorizontal: Spacing.md,

@@ -8,6 +8,7 @@ import {  Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText, stripeBg } fr
 import Header from '../../components/ui/Header';
 import AyahView from '../../components/quran/AyahView';
 import MushafPageView, { getPageItemDimensions } from '../../components/quran/MushafPageView';
+import MushafSearchModal from '../../components/quran/MushafSearchModal';
 import AudioPlayer from '../../components/quran/AudioPlayer';
 import { quranData, getAyahsByPage, Ayah } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
@@ -18,11 +19,12 @@ import { englishBatch3 } from '../../data/translations/en-batch3';
 import { getTafsirForAyah } from '../../data/tafsir';
 import { ALL_TAFSIR_SOURCES } from '../../constants/config';
 import { audioService } from '../../services/audioService';
+import { normalizeArabic } from '../../services/arabicSearch';
 
 const allTranslations = [...englishTranslation, ...englishBatch1, ...englishBatch2, ...englishBatch3];
 
 export default function SurahScreen() {
-  const { id, initialMode, initialAyah } = useLocalSearchParams<{ id: string; initialMode?: 'list' | 'mushaf'; initialAyah?: string }>();
+  const { id, initialMode, initialAyah, initialPage } = useLocalSearchParams<{ id: string; initialMode?: 'list' | 'mushaf'; initialAyah?: string; initialPage?: string }>();
   const surahId = parseInt(id || '1');
   const router = useRouter();
   const { colors } = useTheme();
@@ -48,15 +50,17 @@ export default function SurahScreen() {
   const [showSurahPicker, setShowSurahPicker] = useState(false);
   const [surahSearchQuery, setSurahSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'mushaf'>(initialMode === 'mushaf' ? 'mushaf' : 'list');
+  const [showMushafSearch, setShowMushafSearch] = useState(false);
 
   const filteredSurahs = useMemo(() => {
     if (!surahSearchQuery.trim()) return surahsMetadata;
-    const q = surahSearchQuery.trim().toLowerCase();
+    const raw = surahSearchQuery.trim();
+    const q = normalizeArabic(raw).toLowerCase();
     return surahsMetadata.filter((s) =>
-      s.name.includes(q) ||
+      normalizeArabic(s.name).includes(q) ||
       s.nameEn.toLowerCase().includes(q) ||
-      String(s.id).includes(q) ||
-      String(s.page).includes(q)
+      String(s.id).includes(raw) ||
+      String(s.page).includes(raw)
     );
   }, [surahSearchQuery]);
 
@@ -85,6 +89,10 @@ export default function SurahScreen() {
 
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
   const surahAyahs = quranData.find((s) => s.id === surahId)?.ayahs || [];
+
+  // The RTL root view mirrors glyphs on native. Cancel that for directional
+  // arrows so their pointing is identical on web and Android.
+  const glyphMirror = I18nManager.isRTL ? [{ scaleX: -1 }] : [];
 
   const surahPages = useMemo(() => {
     const pagesSet = new Set<number>();
@@ -247,6 +255,23 @@ export default function SurahScreen() {
     }
   }, [initialAyah, surahAyahs]);
 
+  // Auto-scroll to initialPage when opened from the paper-mushaf search.
+  useEffect(() => {
+    if (initialPage && viewMode === 'mushaf' && surahPages.length > 0) {
+      const target = parseInt(initialPage, 10);
+      const idx = surahPages.indexOf(target);
+      if (idx >= 0) {
+        setTimeout(() => {
+          try {
+            mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
+          } catch {
+            mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
+          }
+        }, 300);
+      }
+    }
+  }, [initialPage, viewMode, surahPages, PAGE_ITEM_HEIGHT]);
+
   useEffect(() => { repeatRef.current = repeatCount; }, [repeatCount]);
 
   // Audio status callback
@@ -356,6 +381,26 @@ export default function SurahScreen() {
     setCurrentPlayingAyah(0);
   };
 
+  // Jump the mushaf reader to a specific page; if the page belongs to another
+  // surah, navigate there in mushaf mode and land on that page.
+  const jumpToPage = useCallback((targetSurahId: number, page: number, ayahNumber: number) => {
+    if (targetSurahId === surahId) {
+      const idx = surahPages.indexOf(page);
+      if (idx >= 0 && mushafFlatListRef.current) {
+        try {
+          mushafFlatListRef.current.scrollToIndex({ index: idx, animated: true, viewPosition: 0 });
+        } catch {
+          mushafFlatListRef.current.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: true });
+        }
+      }
+    } else {
+      router.replace({
+        pathname: `/surah/${targetSurahId}`,
+        params: { initialMode: 'mushaf', initialPage: String(page), initialAyah: String(ayahNumber) },
+      });
+    }
+  }, [surahId, surahPages, PAGE_ITEM_HEIGHT, router]);
+
   const handleToggleViewMode = () => {
     if (viewMode === 'list') {
       // Transition from List (آية آية) to Mushaf
@@ -434,18 +479,18 @@ export default function SurahScreen() {
       <View style={[styles.toolbarContainer, { backgroundColor: '#EAF6EE', borderBottomColor: '#C6E7D0' }]}>
         {viewMode === 'mushaf' ? (
           <View style={styles.mushafToolbarRow}>
-            {/* Previous Surah (RTL reading order - on the right) */}
+            {/* Next Surah — far right, arrow points right */}
             <TouchableOpacity
               style={[
                 styles.toolbarPill,
-                surahId <= 1 ? styles.toolbarPillDisabled : styles.toolbarPillInactive,
+                surahId >= 114 ? styles.toolbarPillDisabled : styles.toolbarPillInactive,
               ]}
-              disabled={surahId <= 1}
-              onPress={handlePreviousSurah}
+              disabled={surahId >= 114}
+              onPress={handleNextSurah}
             >
-              <Ionicons name="arrow-forward" size={16} color={surahId <= 1 ? '#9CA3AF' : '#1B7F5A'} />
-              <Text style={[styles.toolbarPillText, { color: surahId <= 1 ? '#9CA3AF' : '#1B7F5A' }]}>
-                السابقة
+              <Ionicons name="arrow-forward" size={16} color={surahId >= 114 ? '#9CA3AF' : '#1B7F5A'} style={{ transform: glyphMirror }} />
+              <Text style={[styles.toolbarPillText, { color: surahId >= 114 ? '#9CA3AF' : '#1B7F5A' }]}>
+                التالية
               </Text>
             </TouchableOpacity>
 
@@ -460,21 +505,6 @@ export default function SurahScreen() {
               </Text>
             </TouchableOpacity>
 
-            {/* Next Surah (RTL reading order - on the left) */}
-            <TouchableOpacity
-              style={[
-                styles.toolbarPill,
-                surahId >= 114 ? styles.toolbarPillDisabled : styles.toolbarPillInactive,
-              ]}
-              disabled={surahId >= 114}
-              onPress={handleNextSurah}
-            >
-              <Text style={[styles.toolbarPillText, { color: surahId >= 114 ? '#9CA3AF' : '#1B7F5A' }]}>
-                التالية
-              </Text>
-              <Ionicons name="arrow-back" size={16} color={surahId >= 114 ? '#9CA3AF' : '#1B7F5A'} />
-            </TouchableOpacity>
-
             {/* Toggle to List View */}
             <TouchableOpacity
               style={[styles.toolbarPill, styles.toolbarPillInactive]}
@@ -484,6 +514,29 @@ export default function SurahScreen() {
               <Text style={[styles.toolbarPillText, { color: '#374151' }]}>
                 آية آية
               </Text>
+            </TouchableOpacity>
+
+            {/* Search the paper mushaf (tap a page also opens this) */}
+            <TouchableOpacity
+              style={[styles.toolbarPill, styles.toolbarPillInactive]}
+              onPress={() => setShowMushafSearch(true)}
+            >
+              <Ionicons name="search" size={16} color="#1B7F5A" />
+            </TouchableOpacity>
+
+            {/* Previous Surah — far left, arrow points left */}
+            <TouchableOpacity
+              style={[
+                styles.toolbarPill,
+                surahId <= 1 ? styles.toolbarPillDisabled : styles.toolbarPillInactive,
+              ]}
+              disabled={surahId <= 1}
+              onPress={handlePreviousSurah}
+            >
+              <Text style={[styles.toolbarPillText, { color: surahId <= 1 ? '#9CA3AF' : '#1B7F5A' }]}>
+                السابقة
+              </Text>
+              <Ionicons name="arrow-back" size={16} color={surahId <= 1 ? '#9CA3AF' : '#1B7F5A'} style={{ transform: glyphMirror }} />
             </TouchableOpacity>
           </View>
         ) : (
@@ -591,13 +644,19 @@ export default function SurahScreen() {
               index,
             })}
             renderItem={({ item: pageNum }) => (
-              <MushafPageView
-                pageNumber={pageNum}
-                ayahs={getAyahsByPage(pageNum)}
-                selectedAyahId={currentPlayingAyah > 0 ? surahAyahs.find(a => a.ayahNumber === currentPlayingAyah)?.id : undefined}
-                onSelectAyah={(ayah) => handlePlayAyah(ayah.ayahNumber)}
-                fontSize={fontSize}
-              />
+              <TouchableOpacity
+                activeOpacity={1}
+                style={styles.mushafPageTouch}
+                onPress={() => setShowMushafSearch(true)}
+              >
+                <MushafPageView
+                  pageNumber={pageNum}
+                  ayahs={getAyahsByPage(pageNum)}
+                  selectedAyahId={currentPlayingAyah > 0 ? surahAyahs.find(a => a.ayahNumber === currentPlayingAyah)?.id : undefined}
+                  onSelectAyah={(ayah) => handlePlayAyah(ayah.ayahNumber)}
+                  fontSize={fontSize}
+                />
+              </TouchableOpacity>
             )}
             contentContainerStyle={styles.mushafContent}
             showsVerticalScrollIndicator={false}
@@ -690,6 +749,13 @@ export default function SurahScreen() {
           onRepeatChange={setRepeatCount}
         />
       )}
+
+      {/* Paper-mushaf search */}
+      <MushafSearchModal
+        visible={showMushafSearch}
+        onClose={() => setShowMushafSearch(false)}
+        onJump={jumpToPage}
+      />
 
       {/* Settings Modal */}
       <Modal visible={showSettings} transparent animationType="fade" onRequestClose={() => setShowSettings(false)}>
@@ -970,6 +1036,9 @@ const styles = StyleSheet.create({
   mushafContent: {
     paddingVertical: 0,
     paddingBottom: 80,
+  },
+  mushafPageTouch: {
+    width: '100%',
   },
   surahBanner: {
     marginHorizontal: Spacing.lg,

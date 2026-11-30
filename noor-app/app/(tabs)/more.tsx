@@ -9,6 +9,93 @@ import FontScalePicker from '../../components/settings/FontScalePicker';
 
 const toArabicDigits = (str: string) => str.replace(/[0-9]/g, (d) => ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'][parseInt(d, 10)]);
 
+// Sources per section, derived from the actual data modules the app ships.
+const SECTION_SOURCES: { section: string; icon: keyof typeof Ionicons.glyphMap; sources: string[] }[] = [
+  {
+    section: 'المصحف (النص والصفحات)',
+    icon: 'book',
+    sources: [
+      'النص العثماني المصحف الشريف (مصحف المدينة النبوية)',
+      'ترقيم الصفحات والأجزاء: مصحف المدينة (٦٠٤ صفحة، ٣٠ جزء)',
+    ],
+  },
+  {
+    section: 'المصحف الورقي (الصور)',
+    icon: 'grid',
+    sources: [
+      'صور صفحات مصحف المدينة النبوية من مشروع Tanzil عبر quran.com',
+    ],
+  },
+  {
+    section: 'التلاوة',
+    icon: 'volume-high',
+    sources: [
+      'ملفات التلاوة من AlQuran Cloud / Quran Foundation (cdn.islamic.network)',
+      'قرّاء: الحصري، المنشاوي، عبد الباسط، العفاسي، الحذيفي',
+    ],
+  },
+  {
+    section: 'التفاسير',
+    icon: 'book',
+    sources: [
+      'التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف',
+      'تفسير الجلالين، تيسير السعدي، الوسيط (طنطاوي)، معالم التنزيل للبغوي',
+    ],
+  },
+  {
+    section: 'الترجمة الإنجليزية',
+    icon: 'language',
+    sources: [
+      'ترجمة بمعنى القرآن بالأسلوب المعروف لـ Saheeh International',
+    ],
+  },
+  {
+    section: 'المتشابهات',
+    icon: 'git-compare',
+    sources: [
+      'مجموعة بيانات srmdn/quran-mutashabihat (٢٨٣ زوجًا مع الشرح)',
+      'مجموعة بيانات Waqar144/Quran_Mutashabihat_Data',
+      'مجموعات موضوعية محرّرة يدويًا',
+    ],
+  },
+  {
+    section: 'أسباب النزول',
+    icon: 'time',
+    sources: [
+      'كتاب صحيح أسباب النزول — إبراهيم محمد العلي',
+    ],
+  },
+  {
+    section: 'فهرس ألفاظ القرآن',
+    icon: 'albums',
+    sources: [
+      'المعجم المفهرس لألفاظ القرآن الكريم — محمد فؤاد عبد الباقي',
+    ],
+  },
+  {
+    section: 'الأذكار',
+    icon: 'moon',
+    sources: [
+      'حصن المسلم (dataset: Adhkar-json) — ١٣٢ تصنيفًا',
+    ],
+  },
+  {
+    section: 'الأدعية القرآنية',
+    icon: 'sparkles',
+    sources: [
+      'مجموعة أدعية من القرآن الكريم مرتّبة حسب السور',
+    ],
+  },
+  {
+    section: 'الموضوعي (مواضيع القرآن)',
+    icon: 'layers',
+    sources: [
+      'مواضيع محرّرة يدويًا مع آيات وأحاديث',
+      'فهرس موضوعي من Quranpedia (topics)',
+    ],
+  },
+];
+
 export default function MoreScreen() {
   const { colors, toggleTheme, isDark } = useTheme();
   const {
@@ -200,6 +287,30 @@ export default function MoreScreen() {
           );
         })}
 
+        {/* Sources per section (مصادر الأقسام) — taken from the app data sources */}
+        <View style={[styles.sectionHeaderWrapper, { marginTop: Spacing.xl }]}>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>مصادر الأقسام</Text>
+          <Text style={[styles.tafsirHint, { color: colors.textSecondary }]}>
+            مصادر البيانات المعتمدة في كل قسم
+          </Text>
+        </View>
+        {SECTION_SOURCES.map((item) => (
+          <View
+            key={item.section}
+            style={[styles.sourceItem, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
+          >
+            <View style={styles.sourceHeader}>
+              <Ionicons name={item.icon} size={20} color={colors.primary} />
+              <Text style={[styles.sourceSection, { color: colors.text }]}>{item.section}</Text>
+            </View>
+            {item.sources.map((s, i) => (
+              <Text key={i} style={[styles.sourceLine, { color: colors.textSecondary }]}>
+                • {s}
+              </Text>
+            ))}
+          </View>
+        ))}
+
         {/* About App */}
         <View style={[styles.sectionHeaderWrapper, { marginTop: Spacing.xl }]}>
           <Text style={[styles.sectionTitle, { color: colors.text }]}>حول التطبيق</Text>
@@ -322,6 +433,33 @@ const styles = StyleSheet.create({
     textAlign: rtlText,
     writingDirection: 'rtl',
     width: '100%',
+  },
+  sourceItem: {
+    marginHorizontal: Spacing.lg,
+    marginBottom: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  sourceHeader: {
+    flexDirection: rtlRow,
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.xs,
+  },
+  sourceSection: {
+    fontSize: Fonts.sizes.md,
+    fontWeight: '800',
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+  },
+  sourceLine: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    lineHeight: 22,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    marginTop: 2,
   },
   appInfo: {
     alignItems: 'center',

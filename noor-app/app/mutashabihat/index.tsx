@@ -9,6 +9,7 @@ import {
   Modal,
   TextInput,
   Dimensions,
+  Platform,
   I18nManager,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -418,9 +419,9 @@ export default function MutashabihatScreen() {
       {/* ======================================================== */}
       {activeTab === 'rules' && (
         <View style={styles.tabContentContainer}>
-          {/* Category Chips Scroll */}
+          {/* Category Chips (wrapping grid — avoids Android RTL horizontal-scroll touch bug) */}
           <View style={styles.chipsRowContainer}>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chipsScroll}>
+            <View style={styles.chipsWrap}>
               <TouchableOpacity
                 style={[
                   styles.categoryChip,
@@ -469,7 +470,7 @@ export default function MutashabihatScreen() {
                   </TouchableOpacity>
                 );
               })}
-            </ScrollView>
+            </View>
           </View>
 
           {/* Rules Pairs List */}
@@ -978,9 +979,12 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.xs,
     marginBottom: Spacing.xs,
   },
-  chipsScroll: {
+  chipsWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
     paddingHorizontal: Spacing.lg,
     gap: Spacing.xs,
+    ...(Platform.OS === 'web' ? { direction: 'rtl' as any } : {}),
   },
   categoryChip: {
     paddingHorizontal: Spacing.md,

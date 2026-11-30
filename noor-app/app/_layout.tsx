@@ -127,6 +127,7 @@ export default function RootLayout() {
               <Stack.Screen name="duas/index" />
               <Stack.Screen name="adhkar/index" />
               <Stack.Screen name="search" options={{ presentation: 'modal' }} />
+              <Stack.Screen name="concordance" />
               <Stack.Screen name="bookmarks" />
             </Stack>
           </HifzProvider>

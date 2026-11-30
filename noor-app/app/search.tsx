@@ -7,6 +7,7 @@ import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlText, stripeBg } fro
 import SearchBar from '../components/ui/SearchBar';
 import { quranData } from '../data/quran';
 import { surahsMetadata } from '../data/metadata';
+import { normalizeArabic, normalizeWithMap, findOriginalRanges } from '../services/arabicSearch';
 
 interface SearchResult {
   surahId: number;
@@ -16,14 +17,8 @@ interface SearchResult {
   matchType: 'ayah' | 'surah';
 }
 
-// Strip Arabic diacritics (tashkeel) for search matching
-function stripTashkeel(text: string): string {
-  return text
-    .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/g, '')
-    .replace(/\u0671/g, '\u0627') // Replace alef wasla with regular alef
-    .replace(/\s+/g, ' ')
-    .trim();
-}
+// Note: a partial surah name is matched by substring, and hamza/tashkeel are
+// ignored via normalizeArabic, so "النور" or "النّور" or "النور" all hit سورة النور.
 
 export default function SearchScreen() {
   const { colors } = useTheme();
@@ -33,13 +28,14 @@ export default function SearchScreen() {
   const results = useMemo((): SearchResult[] => {
     if (!query.trim() || query.trim().length < 2) return [];
 
-    const q = stripTashkeel(query.trim());
+    const q = normalizeArabic(query.trim());
     const qLower = q.toLowerCase();
+    if (!q) return [];
     const found: SearchResult[] = [];
 
-    // Search in surah names
+    // Search in surah names (substring, so a part of the name matches; hamza-insensitive)
     surahsMetadata.forEach((surah) => {
-      const nameNorm = stripTashkeel(surah.name);
+      const nameNorm = normalizeArabic(surah.name);
       if (nameNorm.includes(q) || surah.nameEn.toLowerCase().includes(qLower)) {
         found.push({
           surahId: surah.id,
@@ -51,11 +47,11 @@ export default function SearchScreen() {
       }
     });
 
-    // Search in ayahs
+    // Search in ayahs (word/phrase, hamza- and tashkeel-insensitive)
     quranData.forEach((surah) => {
       const surahMeta = surahsMetadata.find((s) => s.id === surah.id);
       surah.ayahs.forEach((ayah) => {
-        const textNorm = stripTashkeel(ayah.text);
+        const textNorm = normalizeArabic(ayah.text);
         if (textNorm.includes(q)) {
           found.push({
             surahId: surah.id,
@@ -71,24 +67,31 @@ export default function SearchScreen() {
     return found.slice(0, 50);
   }, [query]);
 
-  const highlightMatch = (text: string, q: string) => {
-    if (!q.trim()) return <Text>{text}</Text>;
+  // Highlight matches in the ORIGINAL text even though matching is done on the
+  // normalized (tashkeel/hamza-stripped) form, by mapping match offsets back.
+  const highlightMatch = (text: string, rawQuery: string) => {
+    const q = normalizeArabic(rawQuery.trim());
+    if (!q) return <Text>{text}</Text>;
 
-    const parts = text.split(new RegExp(`(${q})`, 'g'));
-    return (
-      <Text>
-        {parts.map((part, i) =>
-          part === q ? (
-            <Text key={i} style={[styles.highlight, { backgroundColor: colors.warningLight, color: colors.warning }]}>
-              {part}
-            </Text>
-          ) : (
-            <Text key={i}>{part}</Text>
-          )
-        )}
-      </Text>
-    );
+    const { normalized, map } = normalizeWithMap(text);
+    const ranges = findOriginalRanges(normalized, map, q);
+    if (ranges.length === 0) return <Text>{text}</Text>;
+
+    const nodes: React.ReactNode[] = [];
+    let cursor = 0;
+    ranges.forEach(([start, end], i) => {
+      if (start > cursor) nodes.push(<Text key={`t${i}`}>{text.slice(cursor, start)}</Text>);
+      nodes.push(
+        <Text key={`h${i}`} style={[styles.highlight, { backgroundColor: colors.warningLight, color: colors.warning }]}>
+          {text.slice(start, end)}
+        </Text>
+      );
+      cursor = end;
+    });
+    if (cursor < text.length) nodes.push(<Text key="tail">{text.slice(cursor)}</Text>);
+    return <Text>{nodes}</Text>;
   };
+
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>

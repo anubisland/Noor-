@@ -8,6 +8,7 @@ import SearchBar from '../../components/ui/SearchBar';
 import SurahCard from '../../components/quran/SurahCard';
 import { surahsMetadata } from '../../data/metadata';
 import { pagesMetadata } from '../../data/pages-metadata';
+import { normalizeArabic } from '../../services/arabicSearch';
 
 type MainTab = 'surahs' | 'pages' | 'juz';
 type FilterType = 'all' | 'meccan' | 'medinan';
@@ -30,10 +31,10 @@ export default function QuranScreen() {
       result = result.filter((s) => s.revelationType === filter);
     }
     if (searchQuery.trim()) {
-      const q = searchQuery.trim().toLowerCase();
+      const q = normalizeArabic(searchQuery.trim()).toLowerCase();
       result = result.filter(
         (s) =>
-          s.name.includes(q) ||
+          normalizeArabic(s.name).includes(q) ||
           s.nameEn.toLowerCase().includes(q) ||
           s.nameTranslation.toLowerCase().includes(q) ||
           String(s.id).includes(q)
@@ -45,11 +46,12 @@ export default function QuranScreen() {
   const filteredPages = useMemo(() => {
     if (!searchQuery.trim()) return pagesMetadata;
     const q = searchQuery.trim();
+    const qNorm = normalizeArabic(q);
     return pagesMetadata.filter((p) => {
       const pageStr = String(p.page);
       const hasSurah = p.surahs.some((s) => {
         const meta = surahsMetadata.find((sm) => sm.id === s.id);
-        return meta && (meta.name.includes(q) || meta.nameEn.toLowerCase().includes(q.toLowerCase()));
+        return meta && (normalizeArabic(meta.name).includes(qNorm) || meta.nameEn.toLowerCase().includes(q.toLowerCase()));
       });
       return pageStr === q || hasSurah;
     });
@@ -77,7 +79,8 @@ export default function QuranScreen() {
     }
     if (searchQuery.trim()) {
       const q = searchQuery.trim();
-      return list.filter((item) => String(item.juz) === q || item.surahNames.includes(q));
+      const qNorm = normalizeArabic(q);
+      return list.filter((item) => String(item.juz) === q || normalizeArabic(item.surahNames).includes(qNorm));
     }
     return list;
   }, [searchQuery]);
