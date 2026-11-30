@@ -46,6 +46,7 @@ export default function HomeScreen() {
     const appName = Platform.OS === 'web' ? 'نور القرآن الكريم' : 'زاد القرآن الكريم';
     const tafsir = getDailyTafsir();
     const message = [
+      'آية اليوم',
       dailyVerse.arabic,
       `سورة ${dailyVerse.surah} - الآية ${dailyVerse.ayah}`,
       dailyVerse.translation ? `الترجمة:\n${dailyVerse.translation}` : '',

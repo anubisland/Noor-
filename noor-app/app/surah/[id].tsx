@@ -7,7 +7,7 @@ import { useApp } from '../../context/AppContext';
 import {  Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import Header from '../../components/ui/Header';
 import AyahView from '../../components/quran/AyahView';
-import MushafPageView, { getPageItemDimensions } from '../../components/quran/MushafPageView';
+import MushafPageView, { getPageItemDimensions, PAGE_ASPECT_RATIO } from '../../components/quran/MushafPageView';
 import MushafSearchModal from '../../components/quran/MushafSearchModal';
 import AudioPlayer from '../../components/quran/AudioPlayer';
 import { quranData, getAyahsByPage, Ayah } from '../../data/quran';
@@ -100,7 +100,27 @@ export default function SurahScreen() {
     return Array.from(pagesSet).sort((a, b) => a - b);
   }, [surahAyahs]);
 
-  const { itemHeight: PAGE_ITEM_HEIGHT } = getPageItemDimensions();
+  // Measure the actual mushaf scroll area so each page fills it EXACTLY
+  // (no fragment of the next page peeks at the bottom). Falls back to the
+  // window-based estimate until the first onLayout fires.
+  const [mushafAreaHeight, setMushafAreaHeight] = useState<number | null>(null);
+  const mushafDims = useMemo(() => {
+    const win = Dimensions.get('window');
+    const maxW = win.width > 600 ? Math.min(win.width - 24, 680) : win.width - 12;
+    if (mushafAreaHeight && mushafAreaHeight > 240) {
+      // Reserve inside each item for the footer (~34) + vertical margins (~16).
+      let pageHeight = Math.max(320, mushafAreaHeight - 50);
+      let pageWidth = Math.round(pageHeight * PAGE_ASPECT_RATIO);
+      if (pageWidth > maxW) {
+        pageWidth = maxW;
+        pageHeight = Math.round(pageWidth / PAGE_ASPECT_RATIO);
+      }
+      // itemHeight == viewport → exactly one page per screen, no peek.
+      return { pageWidth, pageHeight, itemHeight: Math.max(pageHeight + 50, mushafAreaHeight) };
+    }
+    return getPageItemDimensions();
+  }, [mushafAreaHeight]);
+  const PAGE_ITEM_HEIGHT = mushafDims.itemHeight;
 
   const [currentVisibleAyah, setCurrentVisibleAyah] = useState<number>(1);
   const [currentVisiblePage, setCurrentVisiblePage] = useState<number>(surahPages[0] || 1);
@@ -627,44 +647,51 @@ export default function SurahScreen() {
             viewMode === 'mushaf' ? styles.visibleView : styles.invisibleView,
           ]}
         >
-          <FlatList
-            ref={mushafFlatListRef}
-            data={surahPages}
-            keyExtractor={(item) => `mushaf_page_${item}`}
-            onScroll={handleMushafScroll}
-            scrollEventThrottle={16}
-            snapToInterval={PAGE_ITEM_HEIGHT}
-            decelerationRate="fast"
-            snapToAlignment="start"
-            onViewableItemsChanged={onViewablePagesChanged}
-            viewabilityConfig={pageViewabilityConfig}
-            getItemLayout={(data, index) => ({
-              length: PAGE_ITEM_HEIGHT,
-              offset: PAGE_ITEM_HEIGHT * index,
-              index,
-            })}
-            renderItem={({ item: pageNum }) => (
-              <TouchableOpacity
-                activeOpacity={1}
-                style={styles.mushafPageTouch}
-                onPress={() => setShowMushafSearch(true)}
-              >
-                <MushafPageView
-                  pageNumber={pageNum}
-                  ayahs={getAyahsByPage(pageNum)}
-                  selectedAyahId={currentPlayingAyah > 0 ? surahAyahs.find(a => a.ayahNumber === currentPlayingAyah)?.id : undefined}
-                  onSelectAyah={(ayah) => handlePlayAyah(ayah.ayahNumber)}
-                  fontSize={fontSize}
-                />
-              </TouchableOpacity>
-            )}
-            contentContainerStyle={styles.mushafContent}
-            showsVerticalScrollIndicator={false}
-          />
-          <View pointerEvents="none" style={styles.pageHintOverlay}>
-            <Text style={[styles.pageHintText, { color: colors.textSecondary }]}>
+          {/* Hint as a top line (not a floating overlay) */}
+          <View style={styles.mushafHintBar}>
+            <Text style={[styles.mushafHintText, { color: colors.textSecondary }]}>
               اضغط على أي صفحة للبحث داخل المصحف
             </Text>
+          </View>
+          <View
+            style={styles.mushafScrollWrap}
+            onLayout={(e) => setMushafAreaHeight(Math.round(e.nativeEvent.layout.height))}
+          >
+            <FlatList
+              ref={mushafFlatListRef}
+              data={surahPages}
+              keyExtractor={(item) => `mushaf_page_${item}`}
+              onScroll={handleMushafScroll}
+              scrollEventThrottle={16}
+              snapToInterval={PAGE_ITEM_HEIGHT}
+              decelerationRate="fast"
+              snapToAlignment="start"
+              onViewableItemsChanged={onViewablePagesChanged}
+              viewabilityConfig={pageViewabilityConfig}
+              getItemLayout={(data, index) => ({
+                length: PAGE_ITEM_HEIGHT,
+                offset: PAGE_ITEM_HEIGHT * index,
+                index,
+              })}
+              renderItem={({ item: pageNum }) => (
+                <TouchableOpacity
+                  activeOpacity={1}
+                  style={styles.mushafPageTouch}
+                  onPress={() => setShowMushafSearch(true)}
+                >
+                  <MushafPageView
+                    pageNumber={pageNum}
+                    ayahs={getAyahsByPage(pageNum)}
+                    selectedAyahId={currentPlayingAyah > 0 ? surahAyahs.find(a => a.ayahNumber === currentPlayingAyah)?.id : undefined}
+                    onSelectAyah={(ayah) => handlePlayAyah(ayah.ayahNumber)}
+                    fontSize={fontSize}
+                    dims={mushafDims}
+                  />
+                </TouchableOpacity>
+              )}
+              contentContainerStyle={styles.mushafContent}
+              showsVerticalScrollIndicator={false}
+            />
           </View>
         </View>
 
@@ -1006,11 +1033,12 @@ const styles = StyleSheet.create({
     paddingBottom: Spacing.sm,
   },
   hintText: {
-    fontSize: 10,
+    fontSize: 12,
+    fontWeight: '700',
     textAlign: 'center',
-    paddingVertical: 6,
+    paddingVertical: 8,
     paddingHorizontal: Spacing.md,
-    opacity: 0.75,
+    opacity: 0.95,
   },
   pageHintOverlay: {
     position: 'absolute',
@@ -1075,6 +1103,22 @@ const styles = StyleSheet.create({
   mushafContent: {
     paddingVertical: 0,
     paddingBottom: 80,
+  },
+  mushafScrollWrap: {
+    flex: 1,
+    width: '100%',
+  },
+  mushafHintBar: {
+    alignItems: 'center',
+    paddingVertical: 5,
+    paddingHorizontal: Spacing.md,
+  },
+  mushafHintText: {
+    fontSize: 11,
+    fontWeight: '700',
+    textAlign: 'center',
+    writingDirection: 'rtl',
+    opacity: 0.8,
   },
   mushafPageTouch: {
     width: '100%',

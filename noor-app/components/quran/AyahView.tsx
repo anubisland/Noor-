@@ -217,10 +217,10 @@ export default function AyahView({
             <Text style={[styles.actionText, { color: colors.textSecondary }]}>حفظ</Text>
           </TouchableOpacity>
 
-          {/* 5. بحث — ابحث عن نص هذه الآية (يكشف المتشابهات) */}
+          {/* 5. بحث — يفتح البحث فارغًا (المستخدم يكتب ما يريد) */}
           <TouchableOpacity
             style={styles.actionBtn}
-            onPress={() => router.push({ pathname: '/search', params: { q: arabicText } })}
+            onPress={() => router.push({ pathname: '/search' })}
           >
             <Ionicons name="search" size={24} color={colors.primary} />
             <Text style={[styles.actionText, { color: colors.textSecondary }]}>بحث</Text>

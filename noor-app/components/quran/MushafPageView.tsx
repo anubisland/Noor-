@@ -11,6 +11,7 @@ interface MushafPageViewProps {
   selectedAyahId?: number;
   onSelectAyah?: (ayah: Ayah) => void;
   fontSize?: number;
+  dims?: { pageWidth: number; pageHeight: number; itemHeight: number };
 }
 
 const toArabicDigits = (num: number): string => {
@@ -44,9 +45,10 @@ export default function MushafPageView({
   selectedAyahId,
   onSelectAyah,
   fontSize = 21,
+  dims,
 }: MushafPageViewProps) {
   const { colors } = useTheme();
-  const { pageWidth, pageHeight } = getPageItemDimensions();
+  const { pageWidth, pageHeight } = dims ?? getPageItemDimensions();
   const [imageLoaded, setImageLoaded] = useState(false);
   const [imageError, setImageError] = useState(false);
 
