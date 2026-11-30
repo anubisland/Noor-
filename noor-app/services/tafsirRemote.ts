@@ -2,7 +2,9 @@
 // exceed the JS bundle string limit); instead their per-surah gzipped JSON is
 // fetched from the hosted app origin when the user opens that surah + tafsir.
 // Requires an internet connection. Falls back to clear states, never blank-as-loaded.
-import pako from 'pako';
+// Named import: pako's ESM build (pako.mjs, used by the bundler) has NO default
+// export, so `import pako from 'pako'` yields an object without .ungzip at runtime.
+import { ungzip } from 'pako';
 
 export const OFFLINE_TAFSIR_IDS = ['muyassar', 'jalalayn', 'baghawi'] as const;
 export const ONDEMAND_TAFSIR_IDS = ['sa3di', 'waseet', 'ibn-kathir', 'tabari', 'qurtubi'] as const;
@@ -40,7 +42,7 @@ async function loadSurah(source: string, surahId: number): Promise<Map<number, s
       const buf = await res.arrayBuffer();
       // pako v3: `toText:true` decodes gzipped UTF-8 JSON to a string.
       // (The old `to:'string'` option is removed in pako 3 and yields garbage.)
-      const json = pako.ungzip(new Uint8Array(buf), { toText: true });
+      const json = ungzip(new Uint8Array(buf), { toText: true });
       const parsed = JSON.parse(json);
       if (!Array.isArray(parsed)) throw new Error('malformed tafsir payload');
       const map = new Map<number, string>();

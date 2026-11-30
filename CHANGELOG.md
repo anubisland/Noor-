@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.10] - 2026-11-30
+
+### Fixed
+- **التفسير عند الطلب**: إصلاح خطأ كان يجعل كل المصادر عند الطلب تفشل برسالة «يتطلّب اتصالًا» حتى مع وجود الإنترنت: كان الاستيراد `import pako from 'pako'` بينما حزمة pako v3 (بناء ESM) لا تصدّر default، فأصبح `ungzip` غير معرّف. استُبدل بالاستيراد المُسمّى `import { ungzip } from 'pako'`، وصار فكّ الضغط يعمل (تم التحقق مقابل الرابط الحيّ: HTTP 200 + فك ضغط سليم).
+
 ## [2.3.9] - 2026-11-30
 
 ### Fixed
