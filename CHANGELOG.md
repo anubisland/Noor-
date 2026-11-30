@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.5] - 2026-11-30
+
+### Fixed
+- **إزاحة شاشة السورة ناحية اليمين على الموبايل**: تصغير خط وحشو أزرار شريط الأدوات (آية آية/المصحف) على الشاشات الضيقة (<768px) لمنع الفيض الأفقي والشريط الأبيض الجانبي في وضع RTL؛ يبقى الديسكتوب كما هو.
+
 ## [2.3.4] - 2026-11-29
 
 ### Added

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, I18nManager } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, I18nManager, Dimensions } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -22,6 +22,9 @@ import { audioService } from '../../services/audioService';
 import { normalizeArabic } from '../../services/arabicSearch';
 
 const allTranslations = [...englishTranslation, ...englishBatch1, ...englishBatch2, ...englishBatch3];
+
+// Narrow (mobile) screens: shrink toolbar pills so the row fits without horizontal overflow.
+const COMPACT = Dimensions.get('window').width < 768;
 
 export default function SurahScreen() {
   const { id, initialMode, initialAyah, initialPage } = useLocalSearchParams<{ id: string; initialMode?: 'list' | 'mushaf'; initialAyah?: string; initialPage?: string }>();
@@ -992,16 +995,16 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: Spacing.md,
+    paddingHorizontal: COMPACT ? Spacing.sm : Spacing.md,
     paddingVertical: 7,
     borderBottomWidth: 1,
   },
   toolbarPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
+    gap: COMPACT ? 3 : 4,
+    paddingVertical: COMPACT ? 5 : 6,
+    paddingHorizontal: COMPACT ? 7 : 12,
     borderRadius: BorderRadius.full,
     borderWidth: 1,
   },
@@ -1014,7 +1017,7 @@ const styles = StyleSheet.create({
     borderColor: '#C6E7D0',
   },
   toolbarPillText: {
-    fontSize: Fonts.sizes.xs,
+    fontSize: COMPACT ? 11 : Fonts.sizes.xs,
     fontWeight: '700',
   },
   fontControlsInline: {
@@ -1023,14 +1026,14 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   fontInlineBtn: {
-    paddingHorizontal: 10,
+    paddingHorizontal: COMPACT ? 6 : 10,
     paddingVertical: 5,
     borderRadius: BorderRadius.sm,
     justifyContent: 'center',
     alignItems: 'center',
   },
   fontInlineText: {
-    fontSize: Fonts.sizes.sm,
+    fontSize: COMPACT ? 12 : Fonts.sizes.sm,
     fontWeight: '700',
   },
   mushafContent: {
@@ -1065,13 +1068,18 @@ const styles = StyleSheet.create({
   mushafToolbarRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    flexWrap: 'wrap',
     gap: 6,
+    rowGap: 6,
     width: '100%',
   },
   listToolbarRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    justifyContent: 'flex-start',
+    flexWrap: 'wrap',
+    gap: 6,
+    rowGap: 6,
     width: '100%',
   },
   toolbarPillDisabled: {
