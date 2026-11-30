@@ -27,3 +27,6 @@ noor-app/web-build/
 noor-app/data/tafsir/_temp/
 
 
+
+# Verification reproducible caches (re-downloadable; see scripts/verify)
+noor-app/scripts/verify/cache/

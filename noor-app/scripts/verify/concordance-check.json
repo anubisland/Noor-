@@ -1,0 +1,89 @@
+{
+  "checkedAt": "2026-11-30T20:55:57.593Z",
+  "stats": {
+    "distinctWords": 14160
+  },
+  "probes": [
+    {
+      "probe": "رحمن",
+      "query": "رحمن",
+      "totalExact": 45,
+      "checked": 45,
+      "badEntries": 0,
+      "sample": "سُورَةُ ٱلْفَاتِحَةِ:1 (ٱلرَّحْمَـٰنِ)"
+    },
+    {
+      "probe": "رحيم",
+      "query": "رحيم",
+      "totalExact": 95,
+      "checked": 95,
+      "badEntries": 0,
+      "sample": "سُورَةُ ٱلْفَاتِحَةِ:1 (ٱلرَّحِيمِ)"
+    },
+    {
+      "probe": "صبر",
+      "query": "صبر",
+      "totalExact": 2,
+      "checked": 2,
+      "badEntries": 0,
+      "sample": "سُورَةُ الشُّورَىٰ:43 (صَبَرَ)"
+    },
+    {
+      "probe": "آية",
+      "query": "اية",
+      "totalExact": 45,
+      "checked": 45,
+      "badEntries": 0,
+      "sample": "سُورَةُ البَقَرَةِ:106 (ءَايَةٍ)"
+    },
+    {
+      "probe": "يوم",
+      "query": "يوم",
+      "totalExact": 246,
+      "checked": 246,
+      "badEntries": 0,
+      "sample": "سُورَةُ ٱلْفَاتِحَةِ:4 (يَوْمِ)"
+    },
+    {
+      "probe": "الذين",
+      "query": "ذين",
+      "totalExact": 738,
+      "checked": 738,
+      "badEntries": 0,
+      "sample": "سُورَةُ ٱلْفَاتِحَةِ:7 (ٱلَّذِينَ)"
+    },
+    {
+      "probe": "محمد",
+      "query": "محمد",
+      "totalExact": 4,
+      "checked": 4,
+      "badEntries": 0,
+      "sample": "سُورَةُ آلِ عِمۡرَانَ:144 (مُحَمَّدٌ)"
+    },
+    {
+      "probe": "نور",
+      "query": "نور",
+      "totalExact": 15,
+      "checked": 15,
+      "badEntries": 0,
+      "sample": "سُورَةُ البَقَرَةِ:257 (ٱلنُّورِ)"
+    },
+    {
+      "probe": "جنة",
+      "query": "جنة",
+      "totalExact": 72,
+      "checked": 72,
+      "badEntries": 0,
+      "sample": "سُورَةُ البَقَرَةِ:35 (ٱلْجَنَّةَ)"
+    },
+    {
+      "probe": "نار",
+      "query": "نار",
+      "totalExact": 119,
+      "checked": 119,
+      "badEntries": 0,
+      "sample": "سُورَةُ البَقَرَةِ:24 (ٱلنَّارَ)"
+    }
+  ],
+  "totalBadEntries": 0
+}

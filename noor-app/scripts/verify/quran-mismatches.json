@@ -1,0 +1,25 @@
+{
+  "summary": {
+    "checkedAt": "2026-11-30T20:52:40.559Z",
+    "providers": [
+      "api.quran.com text_uthmani",
+      "api.alquran.cloud quran-uthmani"
+    ],
+    "appAyahs": 6236,
+    "appSurahs": 114,
+    "matchesBothProviders": 6231,
+    "matchesOneProvider": 5,
+    "anomalies_matchNeither": 0,
+    "alquranProviderOnlyDiffs": 5,
+    "qurancomProviderOnlyDiffs": 0
+  },
+  "anomalies": [],
+  "alquranOnlyDiff": [
+    "2:181",
+    "8:6",
+    "12:39",
+    "12:41",
+    "13:37"
+  ],
+  "qurancomOnlyDiff": []
+}
