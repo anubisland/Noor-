@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, I18nManager } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity, I18nManager, ActivityIndicator } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../../context/ThemeContext';
@@ -9,6 +9,7 @@ import Header from '../../../components/ui/Header';
 import { quranData } from '../../../data/quran';
 import { surahsMetadata } from '../../../data/metadata';
 import { getTafsirForAyah } from '../../../data/tafsir';
+import { getRemoteTafsirText, isOnDemandSource } from '../../../services/tafsirRemote';
 import { ALL_TAFSIR_SOURCES } from '../../../constants/config';
 import { fetchEnglishTafsir } from '../../../services/englishTafsirService';
 
@@ -27,32 +28,76 @@ export default function TafsirScreen() {
   const [selectedSource, setSelectedSource] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'tabs' | 'compare'>('tabs');
   const [enTafsir, setEnTafsir] = useState<string | null>(null);
+  // Runtime-loaded tafsirs (not bundled): status + text per source, keyed by
+  // surah:ayah so navigating ayahs can never flash the previous ayah's text.
+  const [remote, setRemote] = useState<Record<string, { status: 'loading' | 'ok' | 'error' | 'empty'; text: string }>>({});
 
   useEffect(() => {
     fetchEnglishTafsir(surahId, ayahId, selectedEnglishTafsir).then(setEnTafsir);
   }, [surahId, ayahId, selectedEnglishTafsir]);
 
+  const onDemandSelected = ALL_TAFSIR_SOURCES.filter(
+    (s) => selectedTafsirs.includes(s.id) && isOnDemandSource(s.id)
+  );
+  const onDemandKey = onDemandSelected.map((s) => s.id).join(',');
+
+  useEffect(() => {
+    let cancelled = false;
+    const ids = onDemandKey ? onDemandKey.split(',') : [];
+    ids.forEach(async (id) => {
+      const rkey = `${surahId}:${ayahId}:${id}`;
+      setRemote((r) => ({ ...r, [rkey]: { status: 'loading', text: '' } }));
+      try {
+        const text = await getRemoteTafsirText(id, surahId, ayahId);
+        if (cancelled) return;
+        // null => file loaded but no entry for this ayah: explicit "empty", not blank-ok.
+        setRemote((r) => ({ ...r, [rkey]: text === null ? { status: 'empty', text: '' } : { status: 'ok', text } }));
+      } catch {
+        if (!cancelled) setRemote((r) => ({ ...r, [rkey]: { status: 'error', text: '' } }));
+      }
+    });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [surahId, ayahId, onDemandKey]);
+
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
   const surahAyahs = quranData.find((s) => s.id === surahId)?.ayahs || [];
   const ayah = surahAyahs.find((a) => a.ayahNumber === ayahId);
 
-  // Only show user-selected tafsirs that have data for this ayah
-  const activeSources = ALL_TAFSIR_SOURCES.filter((s) => selectedTafsirs.includes(s.id));
-  const arabicTafsirs = activeSources
+  // Offline (bundled) tafsirs: synchronous, drop sources with no text for this ayah.
+  const offlineTafsirs = ALL_TAFSIR_SOURCES
+    .filter((s) => selectedTafsirs.includes(s.id) && !isOnDemandSource(s.id))
     .map((source) => ({
       ...source,
+      kind: 'offline' as const,
+      status: 'ok' as const,
       text: getTafsirForAyah(surahId, ayahId, source.id) || '',
       isEnglish: false,
     }))
     .filter((t) => t.text);
 
+  // On-demand tafsirs: always shown (so the user sees the download state), text loaded async.
+  const onDemandTafsirs = onDemandSelected.map((source) => {
+    const r = remote[`${surahId}:${ayahId}:${source.id}`] || { status: 'loading' as const, text: '' };
+    return {
+      ...source,
+      kind: 'onDemand' as const,
+      status: r.status,
+      text: r.text,
+      isEnglish: false,
+    };
+  });
+
   const tafsirs = [
-    ...arabicTafsirs,
+    ...offlineTafsirs,
+    ...onDemandTafsirs,
     ...(enTafsir ? [{
       id: `en-${selectedEnglishTafsir}`,
       name: selectedEnglishTafsir === 'jalalayn' ? 'الجلالين (إنجليزي)' : 'المختصر في التفسير (إنجليزي)',
       nameEn: selectedEnglishTafsir === 'jalalayn' ? 'Tafsir Al-Jalalayn (English)' : 'Al-Mukhtasar in Tafsir (English)',
       description: selectedEnglishTafsir === 'jalalayn' ? 'Tafsir Al-Jalalayn English translation' : 'Al-Mukhtasar fi Tafsir al-Qur\'an (English)',
+      kind: 'offline' as const,
+      status: 'ok' as const,
       text: enTafsir,
       isEnglish: true,
     }] : [])
@@ -60,6 +105,42 @@ export default function TafsirScreen() {
 
   const activeSource = selectedSource || (tafsirs[0]?.id ?? '');
   const activeTafsir = tafsirs.find((t) => t.id === activeSource);
+
+  const renderBody = (t: any) => {
+    if (t.kind === 'onDemand' && t.status === 'loading') {
+      return (
+        <View style={styles.bodyState}>
+          <ActivityIndicator color={colors.secondary} />
+          <Text style={[styles.bodyStateText, { color: colors.textSecondary }]}>
+            جارٍ التحميل عند الطلب… (يتطلب اتصالًا بالإنترنت)
+          </Text>
+        </View>
+      );
+    }
+    if (t.kind === 'onDemand' && t.status === 'error') {
+      return (
+        <View style={styles.bodyState}>
+          <Text style={[styles.bodyStateText, { color: colors.textSecondary }]}>
+            تعذّر التحميل — يتطلّب اتصالًا بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة.
+          </Text>
+        </View>
+      );
+    }
+    if (t.kind === 'onDemand' && t.status === 'empty') {
+      return (
+        <View style={styles.bodyState}>
+          <Text style={[styles.bodyStateText, { color: colors.textSecondary }]}>
+            لا يوجد تفسير لهذه الآية في هذا المصدر.
+          </Text>
+        </View>
+      );
+    }
+    return (
+      <Text style={[styles.tafsirText, { color: colors.text }, t.isEnglish && { textAlign: 'left', writingDirection: 'ltr' }]}>
+        {t.text}
+      </Text>
+    );
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
@@ -149,15 +230,7 @@ export default function TafsirScreen() {
                     تفسير {activeTafsir.name}
                   </Text>
                 </View>
-                <Text
-                  style={[
-                    styles.tafsirText,
-                    { color: colors.text },
-                    (activeTafsir as any)?.isEnglish && { textAlign: 'left', writingDirection: 'ltr' }
-                  ]}
-                >
-                  {activeTafsir.text}
-                </Text>
+                {renderBody(activeTafsir)}
               </View>
             )}
           </>
@@ -174,15 +247,7 @@ export default function TafsirScreen() {
                   تفسير {tafsir.name}
                 </Text>
               </View>
-              <Text
-                style={[
-                  styles.tafsirText,
-                  { color: colors.text },
-                  (tafsir as any)?.isEnglish && { textAlign: 'left', writingDirection: 'ltr' }
-                ]}
-              >
-                {tafsir.text}
-              </Text>
+              {renderBody(tafsir)}
             </View>
           ))
         )}
@@ -298,6 +363,21 @@ const styles = StyleSheet.create({
     textAlign: rtlText,
     fontWeight: '600',
     color: '#111827',
+  },
+  bodyState: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.md,
+    paddingVertical: Spacing.xl,
+    paddingHorizontal: Spacing.lg,
+  },
+  bodyStateText: {
+    fontSize: Fonts.sizes.sm,
+    fontWeight: '600',
+    textAlign: 'center',
+    writingDirection: 'rtl',
   },
   navigation: {
     flexDirection: 'row',

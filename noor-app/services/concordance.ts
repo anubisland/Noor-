@@ -95,8 +95,10 @@ function toOccurrences(
 export interface WordResult {
   // The word itself (normalized key matched).
   query: string;
-  // Occurrences where a word equals the query.
+  // Occurrences where a word equals the query (sliced to the requested limit).
   exact: WordOccurrence[];
+  // Total distinct ayahs with an exact match, regardless of the limit.
+  totalExact: number;
   // Distinct words that contain the query as a part (sorted by frequency desc).
   relatedWords: Array<{ word: string; count: number }>;
 }
@@ -104,10 +106,11 @@ export interface WordResult {
 // Look up a word: exact occurrences + related words that contain it.
 export function searchConcordance(rawQuery: string, limit = 200): WordResult {
   const q = keyOf(rawQuery.trim());
-  if (!q) return { query: '', exact: [], relatedWords: [] };
+  if (!q) return { query: '', exact: [], totalExact: 0, relatedWords: [] };
 
   const idx = getIndex();
-  const exact = toOccurrences(idx.get(q) ?? []);
+  const exactFull = toOccurrences(idx.get(q) ?? []);
+  const exact = exactFull.slice(0, limit);
 
   const relatedWords: Array<{ word: string; count: number }> = [];
   for (const [word, entries] of idx) {
@@ -119,7 +122,8 @@ export function searchConcordance(rawQuery: string, limit = 200): WordResult {
 
   return {
     query: q,
-    exact: exact.slice(0, limit),
+    exact,
+    totalExact: exactFull.length,
     relatedWords: relatedWords.slice(0, 40),
   };
 }

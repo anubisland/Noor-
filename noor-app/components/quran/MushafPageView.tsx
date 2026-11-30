@@ -22,9 +22,18 @@ export const PAGE_ASPECT_RATIO = 1024 / 1656;
 const { width } = Dimensions.get('window');
 
 export const getPageItemDimensions = () => {
-  const { width: currentWidth } = Dimensions.get('window');
-  const pageWidth = currentWidth > 600 ? Math.min(currentWidth - 24, 680) : currentWidth - 12;
-  const pageHeight = Math.round(pageWidth / PAGE_ASPECT_RATIO);
+  const { width: currentWidth, height: currentHeight } = Dimensions.get('window');
+  let pageWidth = currentWidth > 600 ? Math.min(currentWidth - 24, 680) : currentWidth - 12;
+  let pageHeight = Math.round(pageWidth / PAGE_ASPECT_RATIO);
+  // Ensure the WHOLE page fits vertically: reserve room for the status bar + header
+  // + toolbar above the list. If width-derived height overflows the available space,
+  // shrink by height and recompute width so the page keeps its aspect ratio (no squish).
+  const reserve = currentWidth > 600 ? 220 : 250;
+  const availableHeight = currentHeight - reserve;
+  if (pageHeight > availableHeight) {
+    pageHeight = Math.max(360, Math.round(availableHeight));
+    pageWidth = Math.round(pageHeight * PAGE_ASPECT_RATIO);
+  }
   const itemHeight = pageHeight + 50; // wrapper height (pageHeight + 34) + marginVertical (16)
   return { pageWidth, pageHeight, itemHeight };
 };

@@ -48,8 +48,8 @@ export default function HomeScreen() {
     const message = [
       dailyVerse.arabic,
       `سورة ${dailyVerse.surah} - الآية ${dailyVerse.ayah}`,
-      dailyVerse.translation ? `الترجمة: ${dailyVerse.translation}` : '',
-      tafsir ? `التفسير (${tafsir.source}): ${tafsir.text}` : '',
+      dailyVerse.translation ? `الترجمة:\n${dailyVerse.translation}` : '',
+      tafsir ? `التفسير (${tafsir.source}):\n${tafsir.text}` : '',
       `— ${appName}`,
     ].filter(Boolean).join('\n\n');
     const url = `https://wa.me/?text=${encodeURIComponent(message)}`;

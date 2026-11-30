@@ -1,22 +1,18 @@
 export type { TafsirEntry } from './types';
 export { muyassarTafsir } from './muyassar';
 export { jalalaynTafsir } from './jalalayn';
-export { sa3diTafsir } from './sa3di';
-export { waseetTafsir } from './waseet';
 export { baghawiTafsir } from './baghawi';
 
 import { muyassarTafsir } from './muyassar';
 import { jalalaynTafsir } from './jalalayn';
-import { sa3diTafsir } from './sa3di';
-import { waseetTafsir } from './waseet';
 import { baghawiTafsir } from './baghawi';
 import type { TafsirEntry } from './types';
 
+// Offline (bundled) tafsirs only. The larger tafsirs (Sa3di, Waseet, Ibn Kathir,
+// Tabari, Qurtubi) are loaded at runtime via services/tafsirRemote.ts.
 const tafsirSources: Record<string, TafsirEntry[]> = {
   'muyassar': muyassarTafsir,
   'jalalayn': jalalaynTafsir,
-  'sa3di': sa3diTafsir,
-  'waseet': waseetTafsir,
   'baghawi': baghawiTafsir,
 };
 

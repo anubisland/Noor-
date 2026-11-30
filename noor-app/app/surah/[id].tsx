@@ -17,6 +17,7 @@ import { englishBatch1 } from '../../data/translations/en-batch1';
 import { englishBatch2 } from '../../data/translations/en-batch2';
 import { englishBatch3 } from '../../data/translations/en-batch3';
 import { getTafsirForAyah } from '../../data/tafsir';
+import { isOnDemandSource } from '../../services/tafsirRemote';
 import { ALL_TAFSIR_SOURCES } from '../../constants/config';
 import { audioService } from '../../services/audioService';
 import { normalizeArabic } from '../../services/arabicSearch';
@@ -626,9 +627,6 @@ export default function SurahScreen() {
             viewMode === 'mushaf' ? styles.visibleView : styles.invisibleView,
           ]}
         >
-          <Text style={[styles.hintText, { color: colors.textSecondary }]}>
-            اضغط على أي صفحة للبحث داخل المصحف
-          </Text>
           <FlatList
             ref={mushafFlatListRef}
             data={surahPages}
@@ -663,6 +661,11 @@ export default function SurahScreen() {
             contentContainerStyle={styles.mushafContent}
             showsVerticalScrollIndicator={false}
           />
+          <View pointerEvents="none" style={styles.pageHintOverlay}>
+            <Text style={[styles.pageHintText, { color: colors.textSecondary }]}>
+              اضغط على أي صفحة للبحث داخل المصحف
+            </Text>
+          </View>
         </View>
 
         {/* List (آية آية) View */}
@@ -789,7 +792,15 @@ export default function SurahScreen() {
                 <Text style={[styles.settingLabel, { color: colors.textSecondary }]}>التفاسير المختارة</Text>
                 {showTafsir && (
                   <Text style={[styles.tafsirSummary, { color: colors.primary }]}>
-                    {selectedTafsirs.map((id) => ALL_TAFSIR_SOURCES.find((s) => s.id === id)?.name).join('، ')}
+                    {(() => {
+                      const offlineNames = selectedTafsirs
+                        .filter((id) => !isOnDemandSource(id))
+                        .map((id) => ALL_TAFSIR_SOURCES.find((s) => s.id === id)?.name)
+                        .filter(Boolean);
+                      const hasOnDemand = selectedTafsirs.some((id) => isOnDemandSource(id));
+                      const base = offlineNames.length ? offlineNames.join('، ') : 'لا يوجد تفسير مضمّن مختار';
+                      return hasOnDemand ? `${base} — (المصادر عند الطلب تُعرض في «التفسير المقارن»)` : base;
+                    })()}
                   </Text>
                 )}
               </View>
@@ -1000,6 +1011,21 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     paddingHorizontal: Spacing.md,
     opacity: 0.75,
+  },
+  pageHintOverlay: {
+    position: 'absolute',
+    bottom: Spacing.md,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  pageHintText: {
+    fontSize: 10,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 3,
+    borderRadius: BorderRadius.full,
+    backgroundColor: 'rgba(255,255,255,0.88)',
+    opacity: 0.9,
   },
   toolbarContainer: {
     flexDirection: 'row',

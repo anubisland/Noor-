@@ -75,7 +75,7 @@ export default function SrmnMutashabihatScreen() {
         <Ionicons name="git-compare" size={32} color="#FFF" />
         <Text style={styles.headerTitle}>تمييز المتشابهات</Text>
         <Text style={styles.headerSubtitle}>{srmdnPairs.length} زوجاً مع شرح الفرق</Text>
-        <Text style={styles.headerSource}>من كتاب إغاثة اللهفان في ضبط متشابهات القرآن • عبدالله الوراقي</Text>
+        <Text style={styles.headerSource}>أزواج منتقاة من مجموعة بيانات مفتوحة مع شرح الفرق — قابلة للتحقق من نصّ القرآن</Text>
       </View>
 
       <View style={styles.chipsWrapper}>

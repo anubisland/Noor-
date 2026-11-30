@@ -5,6 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
 import {  Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText } from '../../constants/theme';
 import { ALL_TAFSIR_SOURCES, RECITERS, APP_CONFIG } from '../../constants/config';
+import { isOnDemandSource } from '../../services/tafsirRemote';
 import FontScalePicker from '../../components/settings/FontScalePicker';
 
 const toArabicDigits = (str: string) => str.replace(/[0-9]/g, (d) => ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'][parseInt(d, 10)]);
@@ -69,7 +70,7 @@ const SECTION_SOURCES: { section: string; icon: keyof typeof Ionicons.glyphMap; 
     section: 'فهرس ألفاظ القرآن',
     icon: 'albums',
     sources: [
-      'المعجم المفهرس لألفاظ القرآن الكريم — محمد فؤاد عبد الباقي',
+      'مبني من نصّ القرآن داخل التطبيق بمنهجية مستوحاة من المعجم المفهرس لعبد الباقي',
     ],
   },
   {
@@ -274,6 +275,11 @@ export default function MoreScreen() {
                 <Text style={[styles.tafsirName, { color: isSelected ? colors.primary : colors.text }]}>
                   {source.name}
                 </Text>
+                {isOnDemandSource(source.id) && (
+                  <Text style={[styles.tafsirOnDemand, { color: colors.secondary }]}>
+                    عند الطلب • يُنزَّل وقت التشغيل ويتطلب اتصالًا
+                  </Text>
+                )}
                 <Text style={[styles.tafsirDesc, { color: colors.textSecondary }]} numberOfLines={1}>
                   {source.description}
                 </Text>
@@ -430,6 +436,13 @@ const styles = StyleSheet.create({
   tafsirDesc: {
     fontSize: 13,
     fontWeight: '700',
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    width: '100%',
+  },
+  tafsirOnDemand: {
+    fontSize: 11,
+    fontWeight: '800',
     textAlign: rtlText,
     writingDirection: 'rtl',
     width: '100%',

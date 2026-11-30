@@ -15,9 +15,12 @@ export default function ConcordanceScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const [query, setQuery] = useState('');
+  const [limit, setLimit] = useState(200);
   const [stats] = useState(() => concordanceStats());
 
-  const result = useMemo(() => searchConcordance(query), [query]);
+  const result = useMemo(() => searchConcordance(query, limit), [query, limit]);
+
+  const onQueryChange = (t: string) => { setQuery(t); setLimit(200); };
 
   const highlight = (text: string) => {
     const q = normalizeArabic(query.trim());
@@ -63,7 +66,7 @@ export default function ConcordanceScreen() {
           ابحث عن كلمة لترى كل مواضعها في القرآن ({toArabicDigits(stats.distinctWords)} لفظًا)
         </Text>
         <Text style={styles.headerSource}>
-          المصدر: المعجم المفهرس لألفاظ القرآن الكريم • محمد فؤاد عبد الباقي
+          مفهرس ألفاظ مبني من نصّ القرآن داخل التطبيق • بمنهجية مستوحاة من المعجم المفهرس لعبد الباقي
         </Text>
       </View>
 
@@ -82,6 +85,8 @@ export default function ConcordanceScreen() {
           data={result.exact}
           keyExtractor={(item) => `${item.surahId}_${item.ayahNumber}`}
           contentContainerStyle={styles.listContent}
+          onEndReachedThreshold={0.4}
+          onEndReached={() => { if (result.totalExact > result.exact.length) setLimit((l) => l + 200); }}
           ListHeaderComponent={
             <>
               {result.exact.length === 0 ? (
@@ -90,7 +95,9 @@ export default function ConcordanceScreen() {
                 </Text>
               ) : (
                 <Text style={[styles.resultCount, { color: colors.textSecondary }]}>
-                  {toArabicDigits(result.exact.length)} موضع للكلمة
+                  {result.totalExact > result.exact.length
+                    ? `عرض ${toArabicDigits(result.exact.length)} من ${toArabicDigits(result.totalExact)} موضعًا — اسحب لتحميل المزيد`
+                    : `${toArabicDigits(result.exact.length)} موضع للكلمة`}
                 </Text>
               )}
               {result.relatedWords.length > 0 && (
