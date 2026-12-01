@@ -145,17 +145,26 @@ export default function SurahScreen() {
   const [anchorPage, setAnchorPage] = useState<number>(startPage);
   const anchorSurahRef = useRef<number | null>(null);
 
-  // In the continuous paper mushaf, show the surah that the visible page
-  // belongs to (a page may be shared by two surahs). In list mode keep the
-  // opened surah.
-  const visibleSurahId = useMemo(
-    () => getAyahsByPage(currentVisiblePage)[0]?.surahId ?? surahId,
-    [currentVisiblePage, surahId]
-  );
+  const goToPaperPage = useCallback((page: number) => {
+    if (!Number.isFinite(page)) return;
+    currentVisiblePageRef.current = page;
+    setCurrentVisiblePage(page);
+    setAnchorPage(page);
+  }, []);
+
+  // Header surah for the paper mushaf. Shared pages (e.g. 235 = end of Hud +
+  // start of Yusuf) need a context rule: keep the opened surah while its text
+  // is still on the page; otherwise show the surah that starts on this page,
+  // or the first surah on the page for long stretches.
   const displaySurah = useMemo(() => {
     if (viewMode !== 'mushaf') return surahMeta;
-    return surahsMetadata.find((s) => s.id === visibleSurahId) || surahMeta;
-  }, [viewMode, visibleSurahId, surahMeta]);
+    const openedSurahOnCurrentPage = surahAyahs.some((a) => a.page === currentVisiblePage);
+    if (openedSurahOnCurrentPage) return surahMeta;
+    const startsHere = surahsMetadata.find((s) => s.page === currentVisiblePage);
+    if (startsHere) return startsHere;
+    const firstSurahId = getAyahsByPage(currentVisiblePage)[0]?.surahId;
+    return surahsMetadata.find((s) => s.id === firstSurahId) || surahMeta;
+  }, [viewMode, currentVisiblePage, surahMeta, surahAyahs]);
 
   const flatListRef = useRef<FlatList>(null);
   const mushafFlatListRef = useRef<FlatList>(null);
@@ -309,21 +318,21 @@ export default function SurahScreen() {
       const a = surahAyahs.find((x) => x.ayahNumber === num);
       if (a) {
         anchorSurahRef.current = surahId;
-        setAnchorPage(a.page);
+        goToPaperPage(a.page);
         if (viewMode === 'mushaf') setStopAyahByPage((prev) => ({ ...prev, [a.page]: `${surahId}:${num}` }));
       }
       return;
     }
     if (initialPage) {
       anchorSurahRef.current = surahId;
-      setAnchorPage(parseInt(initialPage, 10));
+      goToPaperPage(parseInt(initialPage, 10));
       return;
     }
     if (anchorSurahRef.current !== surahId) {
       anchorSurahRef.current = surahId;
-      setAnchorPage(startPage);
+      goToPaperPage(startPage);
     }
-  }, [initialAyah, initialPage, surahId, surahAyahs, startPage, viewMode]);
+  }, [initialAyah, initialPage, surahId, surahAyahs, startPage, viewMode, goToPaperPage]);
 
   // Scroll the mushaf to the anchor page. Uses a RAW offset (not scrollToIndex,
   // which can fail for far indices) and waits until the page height has been
@@ -458,7 +467,7 @@ export default function SurahScreen() {
   // surah, navigate there in mushaf mode and land on that page.
   const jumpToPage = useCallback((targetSurahId: number, page: number, ayahNumber: number) => {
     if (targetSurahId === surahId) {
-      setAnchorPage(page);
+      goToPaperPage(page);
       const idx = surahPages.indexOf(page);
       if (idx >= 0 && mushafFlatListRef.current) {
         try {
@@ -473,7 +482,7 @@ export default function SurahScreen() {
         params: { initialMode: 'mushaf', initialPage: String(page), initialAyah: String(ayahNumber) },
       });
     }
-  }, [surahId, surahPages, PAGE_ITEM_HEIGHT, router]);
+  }, [surahId, surahPages, PAGE_ITEM_HEIGHT, router, goToPaperPage]);
 
   // Mark an ayah as the reader's stop position on a paper page.
   const handleSetStop = useCallback((ayah: Ayah) => {
@@ -500,9 +509,7 @@ export default function SurahScreen() {
       const targetPage = targetAyahObj ? targetAyahObj.page : (startPage || 1);
       const targetPageIndex = surahPages.indexOf(targetPage);
 
-      currentVisiblePageRef.current = targetPage;
-      setCurrentVisiblePage(targetPage);
-      setAnchorPage(targetPage);
+      goToPaperPage(targetPage);
       anchorSurahRef.current = surahId;
       setViewMode('mushaf');
 
@@ -561,7 +568,7 @@ export default function SurahScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title={displaySurah?.name ?? surahMeta.name}
-        subtitle={`${displaySurah?.nameEn ?? surahMeta.nameEn} • ${displaySurah?.versesCount ?? surahMeta.versesCount} آية • ص ${displaySurah?.page ?? surahMeta.page}`}
+        subtitle={`${displaySurah?.nameEn ?? surahMeta.nameEn} • ${displaySurah?.versesCount ?? surahMeta.versesCount} آية • ص ${viewMode === 'mushaf' ? currentVisiblePage : surahMeta.page}`}
         showBack
         onTitlePress={() => setShowSurahPicker(true)}
         rightIcon="options-outline"
