@@ -18,14 +18,13 @@ import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stri
 import Header from '../../components/ui/Header';
 import { mutashabihatData, MutashabihatGroup } from '../../data/mutashabihat';
 import { mutashabihatByAyah } from '../../data/mutashabihat-from-waqar';
-import { srmdnPairs, srmdnCategories, SrmdnPair } from '../../data/mutashabihat-from-srmdn';
 import { quranData } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
 import { audioService } from '../../services/audioService';
 
 const { width } = Dimensions.get('window');
 
-type MainTab = 'comprehensive' | 'rules' | 'thematic';
+type MainTab = 'comprehensive' | 'thematic';
 type ThematicLevel = 'all' | 'surah' | 'juz' | 'quran';
 
 const toArabicDigits = (num: number | string): string => {
@@ -57,10 +56,6 @@ export default function MutashabihatScreen() {
   const [showSurahModal, setShowSurahModal] = useState<boolean>(false);
   const [surahFilterQuery, setSurahFilterQuery] = useState<string>('');
   const [expandedWaqarAyah, setExpandedWaqarAyah] = useState<number | null>(null);
-
-  // --- RULES TAB STATE (srmdn) ---
-  const [selectedRuleCategory, setSelectedRuleCategory] = useState<string | null>(null);
-  const [expandedRuleIndex, setExpandedRuleIndex] = useState<number | null>(null);
 
   // --- THEMATIC TAB STATE (55 groups) ---
   const [selectedThematicLevel, setSelectedThematicLevel] = useState<ThematicLevel>('all');
@@ -155,12 +150,6 @@ export default function MutashabihatScreen() {
     return items.sort((a, b) => a.sourceAyahNum - b.sourceAyahNum);
   }, [selectedWaqarSurahId]);
 
-  // --- RULES (SRMDN) DATA PREPARATION ---
-  const filteredRulePairs = useMemo(() => {
-    if (!selectedRuleCategory) return srmdnPairs;
-    return srmdnPairs.filter((p) => p.category === selectedRuleCategory);
-  }, [selectedRuleCategory]);
-
   // --- THEMATIC DATA PREPARATION ---
   const filteredThematicGroups = useMemo(() => {
     if (selectedThematicLevel === 'all') return mutashabihatData;
@@ -208,8 +197,8 @@ export default function MutashabihatScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title="المتشابهات القرآنية"
-        subtitle="الفهرس الشامل • الضوابط التفسيرية • المجموعات الموضوعية"
-        source="من كتب التفسير وعلوم القرآن"
+        subtitle="الفهرس الشامل للمواضع • المجموعات الموضوعية"
+        source="تعداد المواضع من مجموعة بيانات مفتوحة (Waqar/Quran_Mutashabihat) — قابلة للتحقق من نصّ القرآن"
         showBack
       />
 
@@ -234,28 +223,6 @@ export default function MutashabihatScreen() {
             ]}
           >
             الشامل ({toArabicDigits(1307)})
-          </Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={[
-            styles.tabItem,
-            activeTab === 'rules' && [styles.activeTabItem, { backgroundColor: colors.primary }],
-          ]}
-          onPress={() => setActiveTab('rules')}
-        >
-          <Ionicons
-            name="git-compare"
-            size={16}
-            color={activeTab === 'rules' ? '#FFF' : colors.textSecondary}
-          />
-          <Text
-            style={[
-              styles.tabItemText,
-              { color: activeTab === 'rules' ? '#FFF' : colors.textSecondary },
-            ]}
-          >
-            الضوابط والعلل ({toArabicDigits(283)})
           </Text>
         </TouchableOpacity>
 
@@ -407,175 +374,6 @@ export default function MutashabihatScreen() {
                       </View>
                     ))}
                   </View>
-                </View>
-              );
-            }}
-          />
-        </View>
-      )}
-
-      {/* ======================================================== */}
-      {/* 2. RULES TAB (الضوابط والعلل التفسيرية - 283 زوجاً)       */}
-      {/* ======================================================== */}
-      {activeTab === 'rules' && (
-        <View style={styles.tabContentContainer}>
-          {/* Category Chips (wrapping grid — avoids Android RTL horizontal-scroll touch bug) */}
-          <View style={styles.chipsRowContainer}>
-            <View style={styles.chipsWrap}>
-              <TouchableOpacity
-                style={[
-                  styles.categoryChip,
-                  {
-                    backgroundColor: selectedRuleCategory === null ? colors.primary : colors.surface,
-                    borderColor: colors.primary,
-                  },
-                ]}
-                onPress={() => setSelectedRuleCategory(null)}
-              >
-                <Text
-                  style={[
-                    styles.categoryChipText,
-                    { color: selectedRuleCategory === null ? '#FFF' : colors.primary },
-                  ]}
-                >
-                  الكل ({toArabicDigits(srmdnPairs.length)})
-                </Text>
-              </TouchableOpacity>
-
-              {srmdnCategories.map((cat) => {
-                const count = srmdnPairs.filter((p) => p.category === cat.id).length;
-                if (count === 0) return null;
-                const isSelected = selectedRuleCategory === cat.id;
-
-                return (
-                  <TouchableOpacity
-                    key={cat.id}
-                    style={[
-                      styles.categoryChip,
-                      {
-                        backgroundColor: isSelected ? cat.color : colors.surface,
-                        borderColor: cat.color,
-                      },
-                    ]}
-                    onPress={() => setSelectedRuleCategory(cat.id)}
-                  >
-                    <Text
-                      style={[
-                        styles.categoryChipText,
-                        { color: isSelected ? '#FFF' : cat.color },
-                      ]}
-                    >
-                      {cat.name} ({toArabicDigits(count)})
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          {/* Rules Pairs List */}
-          <FlatList
-            data={filteredRulePairs}
-            extraData={expandedRuleIndex}
-            keyExtractor={(_, idx) => idx.toString()}
-            contentContainerStyle={styles.listPadding}
-            showsVerticalScrollIndicator={false}
-            renderItem={({ item, index }) => {
-              const isExpanded = expandedRuleIndex === index;
-              const cat = srmdnCategories.find((c) => c.id === item.category);
-              const catColor = cat?.color || colors.primary;
-
-              const [s1Str, a1Str] = item.ayah1.split(':');
-              const [s2Str, a2Str] = item.ayah2.split(':');
-              const s1 = parseInt(s1Str, 10);
-              const a1 = parseInt(a1Str, 10);
-              const s2 = parseInt(s2Str, 10);
-              const a2 = parseInt(a2Str, 10);
-
-              const s1Meta = surahsMetadata.find((s) => s.id === s1);
-              const s2Meta = surahsMetadata.find((s) => s.id === s2);
-              const t1 = getAyahText(s1, a1);
-              const t2 = getAyahText(s2, a2);
-
-              return (
-                <View
-                  style={[
-                    styles.ruleCard,
-                    { backgroundColor: colors.surface, borderColor: catColor + '40' },
-                    Shadows.sm,
-                  ]}
-                >
-                  {/* Category Tag */}
-                  <View style={styles.ruleCardHeader}>
-                    <View style={[styles.catBadge, { backgroundColor: catColor + '18' }]}>
-                      <Text style={[styles.catBadgeText, { color: catColor }]}>{cat?.name || item.category}</Text>
-                    </View>
-                    <Text style={[styles.pairIndexText, { color: colors.textLight }]}>
-                      موضع {toArabicDigits(index + 1)} من {toArabicDigits(filteredRulePairs.length)}
-                    </Text>
-                  </View>
-
-                  {/* Ayah 1 Section */}
-                  <View style={[styles.ruleAyahBox, { backgroundColor: colors.surfaceVariant }]}>
-                    <View style={styles.ruleAyahMetaRow}>
-                      <Text style={[styles.ruleAyahRef, { color: catColor }]}>
-                        الموضع الأول: {formatSurahName(s1Meta?.name || `سورة ${s1}`)} • الآية {toArabicDigits(a1)}
-                      </Text>
-                      <TouchableOpacity
-                        style={[styles.waqarAudioBtnSmall, { backgroundColor: colors.primaryLight }]}
-                        onPress={() => handlePlayAyah(s1, a1)}
-                      >
-                        <Ionicons name="volume-high" size={14} color={colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={[styles.ruleAyahText, { color: colors.text }]}>
-                      {t1} ﴿{toArabicDigits(a1)}﴾
-                    </Text>
-                  </View>
-
-                  {/* Comparison Divider */}
-                  <View style={styles.swapDivider}>
-                    <Ionicons name="swap-vertical" size={20} color={catColor} />
-                  </View>
-
-                  {/* Ayah 2 Section */}
-                  <View style={[styles.ruleAyahBox, { backgroundColor: colors.surfaceVariant }]}>
-                    <View style={styles.ruleAyahMetaRow}>
-                      <Text style={[styles.ruleAyahRef, { color: catColor }]}>
-                        الموضع الثاني: {formatSurahName(s2Meta?.name || `سورة ${s2}`)} • الآية {toArabicDigits(a2)}
-                      </Text>
-                      <TouchableOpacity
-                        style={[styles.waqarAudioBtnSmall, { backgroundColor: colors.primaryLight }]}
-                        onPress={() => handlePlayAyah(s2, a2)}
-                      >
-                        <Ionicons name="volume-high" size={14} color={colors.primary} />
-                      </TouchableOpacity>
-                    </View>
-                    <Text style={[styles.ruleAyahText, { color: colors.text }]}>
-                      {t2} ﴿{toArabicDigits(a2)}﴾
-                    </Text>
-                  </View>
-
-                  {/* Toggle Note / Explanation */}
-                  <TouchableOpacity
-                    style={[styles.ruleNoteToggle, { backgroundColor: catColor + '12' }]}
-                    onPress={() => setExpandedRuleIndex(isExpanded ? null : index)}
-                  >
-                    <Ionicons name={isExpanded ? 'chevron-up' : 'bulb-outline'} size={18} color={catColor} />
-                    <Text style={[styles.ruleNoteToggleText, { color: catColor }]}>
-                      {isExpanded ? 'إخفاء علة الفرق' : 'اضغط لمعرفة الفرق والعلة التفسيرية'}
-                    </Text>
-                  </TouchableOpacity>
-
-                  {isExpanded && (
-                    <View style={[styles.ruleNoteCard, { backgroundColor: colors.goldLight, borderColor: colors.gold }]}>
-                      <View style={styles.ruleNoteHeader}>
-                        <Ionicons name="bulb" size={18} color={colors.gold} />
-                        <Text style={[styles.ruleNoteTitle, { color: colors.gold }]}>الضابط والعلة التفسيرية:</Text>
-                      </View>
-                      <Text style={[styles.ruleNoteBody, { color: colors.text }]}>{item.noteAr}</Text>
-                    </View>
-                  )}
                 </View>
               );
             }}

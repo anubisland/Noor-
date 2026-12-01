@@ -123,7 +123,6 @@ export default function RootLayout() {
               <Stack.Screen name="memorize/[id]" />
               <Stack.Screen name="asbab/[id]" />
               <Stack.Screen name="mutashabihat/index" />
-              <Stack.Screen name="mutashabihat/srmdn" />
               <Stack.Screen name="duas/index" />
               <Stack.Screen name="adhkar/index" />
               <Stack.Screen name="search" options={{ presentation: 'modal' }} />

@@ -54,8 +54,7 @@ const SECTION_SOURCES: { section: string; icon: keyof typeof Ionicons.glyphMap; 
     section: 'المتشابهات',
     icon: 'git-compare',
     sources: [
-      'مجموعة بيانات srmdn/quran-mutashabihat (٢٨٣ زوجًا مع الشرح)',
-      'مجموعة بيانات Waqar144/Quran_Mutashabihat_Data',
+      'مجموعة بيانات Waqar144/Quran_Mutashabihat_Data (تعداد المواضع الشامل)',
       'مجموعات موضوعية محرّرة يدويًا',
     ],
   },
