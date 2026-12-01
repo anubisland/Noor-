@@ -94,7 +94,7 @@ export default function AyahView({
       const bm = bookmarks.find((b) => b.surahId === surahId && b.ayahNumber === ayahNumber);
       if (bm) removeBookmark(bm.id);
     } else {
-      addBookmark({ surahId, surahName, ayahNumber });
+      addBookmark({ surahId, surahName, ayahNumber, mode: 'list' });
     }
   };
 

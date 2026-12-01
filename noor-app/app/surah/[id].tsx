@@ -9,6 +9,7 @@ import Header from '../../components/ui/Header';
 import AyahView from '../../components/quran/AyahView';
 import MushafPageView, { getPageItemDimensions, PAGE_ASPECT_RATIO } from '../../components/quran/MushafPageView';
 import MushafSearchModal from '../../components/quran/MushafSearchModal';
+import MushafPageAyahsModal from '../../components/quran/MushafPageAyahsModal';
 import AudioPlayer from '../../components/quran/AudioPlayer';
 import { quranData, getAyahsByPage, Ayah } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
@@ -55,6 +56,10 @@ export default function SurahScreen() {
   const [surahSearchQuery, setSurahSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'mushaf'>(initialMode === 'mushaf' ? 'mushaf' : 'list');
   const [showMushafSearch, setShowMushafSearch] = useState(false);
+  // Paper-mushaf page whose ayah list is open (tap a page to choose a stop/favourite).
+  const [mushafPickerPage, setMushafPickerPage] = useState<number | null>(null);
+  // Per-page stop marker: page -> ayah number the reader stopped on.
+  const [stopAyahByPage, setStopAyahByPage] = useState<Record<number, number>>({});
 
   const filteredSurahs = useMemo(() => {
     if (!surahSearchQuery.trim()) return surahsMetadata;
@@ -254,26 +259,45 @@ export default function SurahScreen() {
     }
   }, [currentPlayingAyah, surahAyahs]);
 
-  // Auto-scroll to initialAyah if provided from Bookmarks or navigation
+  // Auto-scroll to initialAyah when opened from Bookmarks or navigation.
+  // In list mode scroll the ayah list; in mushaf mode jump to the ayah's page
+  // and mark it as the stop position.
   useEffect(() => {
-    if (initialAyah && surahAyahs.length > 0) {
-      const targetNum = parseInt(initialAyah, 10);
-      const targetIndex = surahAyahs.findIndex((a) => a.ayahNumber === targetNum);
-      if (targetIndex >= 0) {
+    if (!initialAyah || surahAyahs.length === 0) return;
+    const targetNum = parseInt(initialAyah, 10);
+
+    if (viewMode === 'mushaf') {
+      const targetAyah = surahAyahs.find((a) => a.ayahNumber === targetNum);
+      const targetPage = targetAyah?.page;
+      const idx = targetPage != null ? surahPages.indexOf(targetPage) : -1;
+      if (targetPage != null) setStopAyahByPage((prev) => ({ ...prev, [targetPage]: targetNum }));
+      if (idx >= 0) {
         setTimeout(() => {
           try {
-            flatListRef.current?.scrollToIndex({
-              index: targetIndex,
-              animated: true,
-              viewPosition: 0.2,
-            });
-          } catch (e) {
-            flatListRef.current?.scrollToOffset({ offset: targetIndex * 160, animated: true });
+            mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
+          } catch {
+            mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
           }
         }, 300);
       }
+      return;
     }
-  }, [initialAyah, surahAyahs]);
+
+    const targetIndex = surahAyahs.findIndex((a) => a.ayahNumber === targetNum);
+    if (targetIndex >= 0) {
+      setTimeout(() => {
+        try {
+          flatListRef.current?.scrollToIndex({
+            index: targetIndex,
+            animated: true,
+            viewPosition: 0.2,
+          });
+        } catch (e) {
+          flatListRef.current?.scrollToOffset({ offset: targetIndex * 160, animated: true });
+        }
+      }, 300);
+    }
+  }, [initialAyah, viewMode, surahAyahs, surahPages, PAGE_ITEM_HEIGHT]);
 
   // Auto-scroll to initialPage when opened from the paper-mushaf search.
   useEffect(() => {
@@ -420,6 +444,23 @@ export default function SurahScreen() {
       });
     }
   }, [surahId, surahPages, PAGE_ITEM_HEIGHT, router]);
+
+  // Mark an ayah as the reader's stop position on a paper page.
+  const handleSetStop = useCallback((ayah: Ayah) => {
+    if (mushafPickerPage != null) {
+      setStopAyahByPage((prev) => ({ ...prev, [mushafPickerPage]: ayah.ayahNumber }));
+    }
+  }, [mushafPickerPage]);
+
+  // Open a paper-page ayah in the ayah-by-ayah (list) reader, navigating to its
+  // own surah when the page spans two surahs.
+  const handleOpenAyahInList = useCallback((ayah: Ayah) => {
+    setMushafPickerPage(null);
+    router.push({
+      pathname: `/surah/${ayah.surahId}`,
+      params: { initialMode: 'list', initialAyah: String(ayah.ayahNumber) },
+    });
+  }, [router]);
 
   const handleToggleViewMode = () => {
     if (viewMode === 'list') {
@@ -650,7 +691,7 @@ export default function SurahScreen() {
           {/* Hint as a top line (not a floating overlay) */}
           <View style={styles.mushafHintBar}>
             <Text style={[styles.mushafHintText, { color: colors.textSecondary }]}>
-              اضغط على أي صفحة للبحث داخل المصحف
+              اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
             </Text>
           </View>
           <View
@@ -677,7 +718,7 @@ export default function SurahScreen() {
                 <TouchableOpacity
                   activeOpacity={1}
                   style={styles.mushafPageTouch}
-                  onPress={() => setShowMushafSearch(true)}
+                  onPress={() => setMushafPickerPage(pageNum)}
                 >
                   <MushafPageView
                     pageNumber={pageNum}
@@ -687,6 +728,14 @@ export default function SurahScreen() {
                     fontSize={fontSize}
                     dims={mushafDims}
                   />
+                  {stopAyahByPage[pageNum] != null && (
+                    <View style={[styles.mushafStopBadge, { backgroundColor: colors.secondary }]}>
+                      <Ionicons name="flag" size={13} color="#FFF" />
+                      <Text style={styles.mushafStopBadgeText}>
+                        توقف عند الآية {String(stopAyahByPage[pageNum]).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d, 10)])}
+                      </Text>
+                    </View>
+                  )}
                 </TouchableOpacity>
               )}
               contentContainerStyle={styles.mushafContent}
@@ -793,6 +842,17 @@ export default function SurahScreen() {
         visible={showMushafSearch}
         onClose={() => setShowMushafSearch(false)}
         onJump={jumpToPage}
+      />
+
+      {/* Paper-mushaf page ayah picker (stop marker + favourite from a page) */}
+      <MushafPageAyahsModal
+        visible={mushafPickerPage != null}
+        pageNumber={mushafPickerPage}
+        stopAyahNumber={mushafPickerPage != null ? stopAyahByPage[mushafPickerPage] : undefined}
+        onClose={() => setMushafPickerPage(null)}
+        onSetStop={handleSetStop}
+        onOpenInList={handleOpenAyahInList}
+        onSearch={() => { setMushafPickerPage(null); setShowMushafSearch(true); }}
       />
 
       {/* Settings Modal */}
@@ -1133,6 +1193,27 @@ const styles = StyleSheet.create({
   },
   mushafPageTouch: {
     width: '100%',
+    position: 'relative',
+  },
+  mushafStopBadge: {
+    position: 'absolute',
+    top: Spacing.sm,
+    left: Spacing.md,
+    right: Spacing.md,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.md,
+    zIndex: 5,
+  },
+  mushafStopBadgeText: {
+    color: '#FFF',
+    fontFamily: Fonts.arabic.regular,
+    fontSize: Fonts.sizes.xs,
   },
   surahBanner: {
     marginHorizontal: Spacing.lg,

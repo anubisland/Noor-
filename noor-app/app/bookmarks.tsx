@@ -26,10 +26,13 @@ export default function BookmarksScreen() {
 
   const sortedBookmarks = [...bookmarks].sort((a, b) => b.timestamp - a.timestamp);
 
-  const handleOpenBookmark = (surahId: number, ayahNumber: number) => {
+  const handleOpenBookmark = (surahId: number, ayahNumber: number, mode?: 'list' | 'mushaf') => {
     router.push({
       pathname: `/surah/${surahId}`,
-      params: { initialAyah: ayahNumber.toString() },
+      params: {
+        initialAyah: ayahNumber.toString(),
+        ...(mode === 'mushaf' ? { initialMode: 'mushaf' } : {}),
+      },
     });
   };
 
@@ -58,7 +61,7 @@ export default function BookmarksScreen() {
               <TouchableOpacity
                 activeOpacity={0.85}
                 style={[styles.bookmarkCard, { backgroundColor: stripeBg(index, colors), borderColor: colors.borderLight }, Shadows.sm]}
-                onPress={() => handleOpenBookmark(item.id ? item.surahId : 1, item.ayahNumber)}
+                onPress={() => handleOpenBookmark(item.surahId, item.ayahNumber, item.mode)}
               >
                 {/* Header row with surah name, ayah number, audio button, and delete */}
                 <View style={styles.headerRow}>
@@ -68,9 +71,16 @@ export default function BookmarksScreen() {
                     </View>
                     <View>
                       <Text style={[styles.surahName, { color: colors.text }]}>{item.surahName}</Text>
-                      <Text style={[styles.ayahRef, { color: colors.textSecondary }]}>
-                        الآية {toArabicDigits(item.ayahNumber)}
-                      </Text>
+                      <View style={styles.ayahRefRow}>
+                        <Text style={[styles.ayahRef, { color: colors.textSecondary }]}>
+                          الآية {toArabicDigits(item.ayahNumber)}
+                        </Text>
+                        <View style={[styles.modeBadge, { backgroundColor: item.mode === 'mushaf' ? colors.secondary : colors.primaryLight }]}>
+                          <Text style={[styles.modeBadgeText, { color: item.mode === 'mushaf' ? '#FFF' : colors.primary }]}>
+                            {item.mode === 'mushaf' ? 'ورقي' : 'آية آية'}
+                          </Text>
+                        </View>
+                      </View>
                     </View>
                   </View>
 
@@ -172,9 +182,23 @@ const styles = StyleSheet.create({
   },
   ayahRef: {
     fontSize: Fonts.sizes.xs,
-    marginTop: 2,
     textAlign: rtlText,
     fontWeight: '600',
+  },
+  ayahRefRow: {
+    flexDirection: rtlRow,
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginTop: 2,
+  },
+  modeBadge: {
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: BorderRadius.sm,
+  },
+  modeBadgeText: {
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '700',
   },
   actionsRow: {
     flexDirection: rtlRow,

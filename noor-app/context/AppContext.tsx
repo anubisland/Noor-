@@ -18,6 +18,9 @@ interface Bookmark {
   ayahNumber: number;
   timestamp: number;
   note?: string;
+  // Which reader mode this bookmark was created in / should open in.
+  // 'list' = ayah-by-ayah, 'mushaf' = paper mushaf. Absent = treated as 'list'.
+  mode?: 'list' | 'mushaf';
 }
 
 interface DailyProgress {
