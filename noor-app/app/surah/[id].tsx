@@ -140,7 +140,10 @@ export default function SurahScreen() {
 
   const currentVisibleAyahRef = useRef<number>(1);
   const currentVisiblePageRef = useRef<number>(startPage);
-  const didInitMushafScroll = useRef<boolean>(false);
+  // Target page to land on in the paper mushaf (kept distinct from the actual
+  // visible page so manual scrolling never fights programmatic anchoring).
+  const [anchorPage, setAnchorPage] = useState<number>(startPage);
+  const anchorSurahRef = useRef<number | null>(null);
 
   // In the continuous paper mushaf, show the surah that the visible page
   // belongs to (a page may be shared by two surahs). In list mode keep the
@@ -280,79 +283,62 @@ export default function SurahScreen() {
     }
   }, [currentPlayingAyah, surahAyahs]);
 
-  // Auto-scroll to initialAyah when opened from Bookmarks or navigation.
-  // In list mode scroll the ayah list; in mushaf mode jump to the ayah's page
-  // and mark it as the stop position.
+  // LIST mode: scroll to initialAyah when opened from Bookmarks/navigation.
   useEffect(() => {
-    if (!initialAyah || surahAyahs.length === 0) return;
-    const targetNum = parseInt(initialAyah, 10);
-
-    if (viewMode === 'mushaf') {
-      const targetAyah = surahAyahs.find((a) => a.ayahNumber === targetNum);
-      const targetPage = targetAyah?.page;
-      const idx = targetPage != null ? surahPages.indexOf(targetPage) : -1;
-      if (targetPage != null) setStopAyahByPage((prev) => ({ ...prev, [targetPage]: `${surahId}:${targetNum}` }));
-      if (idx >= 0) {
-        setTimeout(() => {
-          try {
-            mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
-          } catch {
-            mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
-          }
-        }, 300);
-      }
-      return;
-    }
-
-    const targetIndex = surahAyahs.findIndex((a) => a.ayahNumber === targetNum);
+    if (!initialAyah || viewMode !== 'list' || surahAyahs.length === 0) return;
+    const targetIndex = surahAyahs.findIndex((a) => a.ayahNumber === parseInt(initialAyah, 10));
     if (targetIndex >= 0) {
       setTimeout(() => {
         try {
-          flatListRef.current?.scrollToIndex({
-            index: targetIndex,
-            animated: true,
-            viewPosition: 0.2,
-          });
-        } catch (e) {
+          flatListRef.current?.scrollToIndex({ index: targetIndex, animated: true, viewPosition: 0.2 });
+        } catch {
           flatListRef.current?.scrollToOffset({ offset: targetIndex * 160, animated: true });
         }
       }, 300);
     }
-  }, [initialAyah, viewMode, surahAyahs, surahPages, PAGE_ITEM_HEIGHT]);
+  }, [initialAyah, viewMode, surahAyahs]);
 
-  // Auto-scroll to initialPage when opened from the paper-mushaf search.
+  // MUSHAF anchor page (the page to land on): explicit ayah (favourites) >
+  // explicit page (search) > this surah's start page. Kept separate from
+  // currentVisiblePage (actual scroll position) to avoid feedback loops, and the
+  // surah-start anchor only applies when the surah actually changes (so toggling
+  // list<->mushaf stays on the current ayah's page).
   useEffect(() => {
-    if (initialPage && viewMode === 'mushaf' && surahPages.length > 0) {
-      const target = parseInt(initialPage, 10);
-      const idx = surahPages.indexOf(target);
-      if (idx >= 0) {
-        setTimeout(() => {
-          try {
-            mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
-          } catch {
-            mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
-          }
-        }, 300);
+    if (initialAyah) {
+      const num = parseInt(initialAyah, 10);
+      const a = surahAyahs.find((x) => x.ayahNumber === num);
+      if (a) {
+        anchorSurahRef.current = surahId;
+        setAnchorPage(a.page);
+        if (viewMode === 'mushaf') setStopAyahByPage((prev) => ({ ...prev, [a.page]: `${surahId}:${num}` }));
       }
+      return;
     }
-  }, [initialPage, viewMode, surahPages, PAGE_ITEM_HEIGHT]);
+    if (initialPage) {
+      anchorSurahRef.current = surahId;
+      setAnchorPage(parseInt(initialPage, 10));
+      return;
+    }
+    if (anchorSurahRef.current !== surahId) {
+      anchorSurahRef.current = surahId;
+      setAnchorPage(startPage);
+    }
+  }, [initialAyah, initialPage, surahId, surahAyahs, startPage, viewMode]);
 
-  // Opening in the paper mushaf with no explicit page/ayah: scroll to this
-  // surah's start page (the continuous list otherwise opens at page 1).
+  // Scroll the mushaf to the anchor page whenever it changes, or once the page
+  // height has been measured (the first pass may use the fallback height).
   useEffect(() => {
-    if (viewMode !== 'mushaf' || initialPage || initialAyah) return;
-    if (didInitMushafScroll.current) return;
-    didInitMushafScroll.current = true;
-    const idx = Math.max(0, startPage - 1);
+    if (viewMode !== 'mushaf') return;
+    const idx = Math.max(0, anchorPage - 1);
     const t = setTimeout(() => {
       try {
         mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
       } catch {
         mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
       }
-    }, 60);
+    }, 80);
     return () => clearTimeout(t);
-  }, [viewMode, initialPage, initialAyah, startPage, PAGE_ITEM_HEIGHT]);
+  }, [viewMode, anchorPage, PAGE_ITEM_HEIGHT]);
 
   useEffect(() => { repeatRef.current = repeatCount; }, [repeatCount]);
 
@@ -467,6 +453,7 @@ export default function SurahScreen() {
   // surah, navigate there in mushaf mode and land on that page.
   const jumpToPage = useCallback((targetSurahId: number, page: number, ayahNumber: number) => {
     if (targetSurahId === surahId) {
+      setAnchorPage(page);
       const idx = surahPages.indexOf(page);
       if (idx >= 0 && mushafFlatListRef.current) {
         try {
@@ -510,6 +497,8 @@ export default function SurahScreen() {
 
       currentVisiblePageRef.current = targetPage;
       setCurrentVisiblePage(targetPage);
+      setAnchorPage(targetPage);
+      anchorSurahRef.current = surahId;
       setViewMode('mushaf');
 
       if (targetPageIndex >= 0 && mushafFlatListRef.current) {
