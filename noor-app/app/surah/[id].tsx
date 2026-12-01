@@ -325,20 +325,25 @@ export default function SurahScreen() {
     }
   }, [initialAyah, initialPage, surahId, surahAyahs, startPage, viewMode]);
 
-  // Scroll the mushaf to the anchor page whenever it changes, or once the page
-  // height has been measured (the first pass may use the fallback height).
+  // Scroll the mushaf to the anchor page. Uses a RAW offset (not scrollToIndex,
+  // which can fail for far indices) and waits until the page height has been
+  // measured (mushafAreaHeight), so opening/switching a surah always lands on
+  // its page. Re-issued on a frame + a short delay to beat layout timing.
   useEffect(() => {
     if (viewMode !== 'mushaf') return;
-    const idx = Math.max(0, anchorPage - 1);
+    if (mushafAreaHeight == null) return; // wait for the real page height
+    const offset = Math.max(0, anchorPage - 1) * PAGE_ITEM_HEIGHT;
+    const raf = requestAnimationFrame(() => {
+      mushafFlatListRef.current?.scrollToOffset({ offset, animated: false });
+    });
     const t = setTimeout(() => {
-      try {
-        mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
-      } catch {
-        mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
-      }
-    }, 80);
-    return () => clearTimeout(t);
-  }, [viewMode, anchorPage, PAGE_ITEM_HEIGHT]);
+      mushafFlatListRef.current?.scrollToOffset({ offset, animated: false });
+    }, 160);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(t);
+    };
+  }, [viewMode, anchorPage, PAGE_ITEM_HEIGHT, mushafAreaHeight]);
 
   useEffect(() => { repeatRef.current = repeatCount; }, [repeatCount]);
 
