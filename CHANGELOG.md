@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.20] - 2026-11-30
+
+### Fixed
+- **بقاء صفحة المصحف كاملة داخل الشاشة مع شريط التوقف**: بعد نقل شريط «توقف عند…» إلى مساحة ثابتة فوق الصفحة، كان ارتفاع الصفحة/النسخة النصية قد يتجاوز الشاشة أو يظهر بإطار غير منضبط. صار إطار صفحة المصحف النصية يأخذ نفس العرض والارتفاع المحسوبين لمنطقة القراءة، مع رأس/تذييل ثابتين، كما يتم تثبيت الصفحة الحالية عند تغيير مقاسات المنطقة بعد التمرير.
+
 ## [2.3.19] - 2026-11-30
 
 ### Fixed

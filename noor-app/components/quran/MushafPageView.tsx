@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Dimensions, Image, ActivityIndicator } from 'react-native';
+import { View, Text, StyleSheet, Dimensions, Image, ActivityIndicator, ScrollView } from 'react-native';
 import { Ayah } from '../../data/quran';
 import { surahsMetadata, SurahMeta } from '../../data/metadata';
 import { Fonts, Spacing, BorderRadius } from '../../constants/theme';
@@ -141,8 +141,8 @@ export default function MushafPageView({
   const hizbAyah = ayahs.find((a) => a.hizbQuarter && a.hizbQuarter > 0);
 
   return (
-    <View style={[styles.pageWrapper, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <View style={[styles.innerFrame, { borderColor: colors.primary + '35' }]}>
+    <View style={[styles.pageWrapper, { backgroundColor: colors.surface, borderColor: colors.border, width: pageWidth, height: pageHeight + 34 }]}>
+      <View style={[styles.innerFrame, { borderColor: colors.primary + '35', flex: 1 }]}>
         <View style={[styles.pageHeader, { borderBottomColor: colors.primary + '25' }]}>
           <Text style={[styles.headerSurah, { color: colors.primary }]}>
             {firstSurahMeta ? firstSurahMeta.name : ''}
@@ -153,7 +153,12 @@ export default function MushafPageView({
           </Text>
         </View>
 
-        <View style={styles.contentContainer}>
+        <View style={[styles.contentContainer, { flex: 1, overflow: 'hidden' }]}>
+          <ScrollView
+            scrollEnabled
+            showsVerticalScrollIndicator={false}
+            contentContainerStyle={styles.versesScrollContent}
+          >
           {surahBlocks.map((block, bIdx) => (
             <View key={`block_${block.surahMeta.id}_${bIdx}`} style={styles.surahSection}>
               {block.isStartOfSurah && (
@@ -206,6 +211,7 @@ export default function MushafPageView({
               </View>
             </View>
           ))}
+          </ScrollView>
         </View>
 
         <View style={[styles.pageFooter, { borderTopColor: colors.primary + '25' }]}>
@@ -307,6 +313,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pageHeader: {
+    flexShrink: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -368,6 +375,10 @@ const styles = StyleSheet.create({
   versesFlow: {
     width: '100%',
   },
+  versesScrollContent: {
+    paddingHorizontal: 2,
+    paddingBottom: 8,
+  },
   quranText: {
     fontFamily: Fonts.arabic.quran,
     textAlign: 'justify',
@@ -384,6 +395,7 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
   },
   pageFooter: {
+    flexShrink: 0,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

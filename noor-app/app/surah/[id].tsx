@@ -217,6 +217,20 @@ export default function SurahScreen() {
     itemVisiblePercentThreshold: 50,
   }).current;
 
+  const handleMushafScrollEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const offsetY = e.nativeEvent.contentOffset.y;
+    const index = Math.max(
+      0,
+      Math.min(Math.round(offsetY / PAGE_ITEM_HEIGHT), surahPages.length - 1)
+    );
+    const page = surahPages[index];
+    if (page) {
+      currentVisiblePageRef.current = page;
+      setCurrentVisiblePage(page);
+      setAnchorPage(page);
+    }
+  }, [PAGE_ITEM_HEIGHT, surahPages]);
+
   const handleMushafScroll = useCallback(
     (e: NativeSyntheticEvent<NativeScrollEvent>) => {
       const offsetY = e.nativeEvent.contentOffset.y;
@@ -759,6 +773,8 @@ export default function SurahScreen() {
               data={surahPages}
               keyExtractor={(item) => `mushaf_page_${item}`}
               onScroll={handleMushafScroll}
+              onScrollEndDrag={handleMushafScrollEnd}
+              onMomentumScrollEnd={handleMushafScrollEnd}
               scrollEventThrottle={16}
               snapToInterval={PAGE_ITEM_HEIGHT}
               decelerationRate="fast"
