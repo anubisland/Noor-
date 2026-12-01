@@ -994,17 +994,15 @@ export default function SurahScreen() {
         </TouchableOpacity>
       </Modal>
 
-      {/* Surah Picker Modal */}
-      <Modal
-        visible={showSurahPicker}
-        transparent
-        animationType="slide"
-        onRequestClose={() => {
-          setShowSurahPicker(false);
-          setSurahSearchQuery('');
-        }}
-      >
-        <View style={styles.surahModalOverlay}>
+      {/* Surah Picker (inline overlay: a native Modal blocks router navigation on
+          Android, which is why selecting a surah left it open in the paper mushaf). */}
+      {showSurahPicker && (
+        <View style={[styles.surahModalOverlay, { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, zIndex: 60 }]}>
+          <TouchableOpacity
+            style={StyleSheet.absoluteFill}
+            activeOpacity={1}
+            onPress={() => { setShowSurahPicker(false); setSurahSearchQuery(''); }}
+          />
           <View style={[styles.surahModalContainer, { backgroundColor: colors.surface }]}>
             {/* Modal Header */}
             <View style={[styles.surahModalHeader, { borderBottomColor: colors.borderLight }]}>
@@ -1109,7 +1107,7 @@ export default function SurahScreen() {
             />
           </View>
         </View>
-      </Modal>
+      )}
     </View>
   );
 }
