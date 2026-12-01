@@ -1,5 +1,5 @@
-import React, { useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal } from 'react-native';
+import React, { useMemo, useState } from 'react';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
@@ -44,6 +44,24 @@ export default function MushafPageAyahsModal({
 }: MushafPageAyahsModalProps) {
   const { colors } = useTheme();
   const { selectedTafsirs, showTranslation, showTafsir, fontSize } = useApp();
+  // Local playback control so the popup can stop/pause itself (the bottom
+  // audio player sits behind this bottom sheet and is unreachable while open).
+  const [playingId, setPlayingId] = useState(0);
+
+  const togglePlay = async (a: Ayah) => {
+    if (playingId === a.id) {
+      await audioService.pause();
+      setPlayingId(0);
+    } else {
+      await audioService.playAyah(a.id);
+      setPlayingId(a.id);
+    }
+  };
+
+  const stopPlay = async () => {
+    await audioService.stop();
+    setPlayingId(0);
+  };
 
   const ayahs = useMemo(
     () => (pageNumber != null ? getAyahsByPage(pageNumber) : []),
@@ -65,10 +83,15 @@ export default function MushafPageAyahsModal({
       })
       .filter(Boolean) as { sourceName: string; text: string }[];
 
+  if (!visible) return null;
+  // Inline absolute overlay (NOT a native <Modal>): on Android a native Modal
+  // blocks router navigation and hides the screen-level audio player, which is
+  // why tafsir/search failed and audio could not be stopped until the popup was
+  // closed. A normal overlay keeps the full AyahView controls working.
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={[styles.overlay, { backgroundColor: 'rgba(0,0,0,0.45)' }]}>
-        <View style={[styles.sheet, { backgroundColor: colors.background }]}>
+    <View style={[styles.overlay, { backgroundColor: 'rgba(0,0,0,0.45)' }]}>
+      <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
+      <View style={[styles.sheet, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
             <TouchableOpacity style={styles.headerBtn} onPress={onClose} activeOpacity={0.7}>
               <Ionicons name="close" size={22} color={colors.text} />
@@ -77,6 +100,11 @@ export default function MushafPageAyahsModal({
               <Text style={[styles.headerTitle, { color: colors.text }]}>آيات الصفحة {pageNumber != null ? toArabicDigits(pageNumber) : ''}</Text>
               <Text style={[styles.headerSub, { color: colors.textSecondary }]}>اضغط على الآية لخياراتها، أو حدّدها كموضع توقف</Text>
             </View>
+            {playingId > 0 && (
+              <TouchableOpacity style={[styles.headerBtn, { backgroundColor: 'rgba(231,76,60,0.12)' }]} onPress={stopPlay} activeOpacity={0.7}>
+                <Ionicons name="stop-circle" size={22} color={colors.error} />
+              </TouchableOpacity>
+            )}
             <TouchableOpacity style={styles.headerBtn} onPress={onSearch} activeOpacity={0.7}>
               <Ionicons name="search" size={22} color={colors.primary} />
             </TouchableOpacity>
@@ -121,7 +149,8 @@ export default function MushafPageAyahsModal({
                     tafsirs={showTafsir ? tafsirsFor(item) : undefined}
                     showTafsir={showTafsir}
                     fontSize={fontSize}
-                    onPlayAudio={() => audioService.playAyah(item.id)}
+                    onPlayAudio={() => togglePlay(item)}
+                    isPlaying={playingId === item.id}
                     bookmarkMode="mushaf"
                   />
                 </View>
@@ -130,12 +159,11 @@ export default function MushafPageAyahsModal({
           />
         </View>
       </View>
-    </Modal>
   );
 }
 
 const styles = StyleSheet.create({
-  overlay: { flex: 1, justifyContent: 'flex-end' },
+  overlay: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, justifyContent: 'flex-end', zIndex: 50 },
   sheet: { maxHeight: '82%', borderTopLeftRadius: BorderRadius.lg, borderTopRightRadius: BorderRadius.lg },
   header: { flexDirection: 'row', alignItems: 'center', padding: Spacing.md, gap: Spacing.sm },
   headerBtn: { width: 38, height: 38, alignItems: 'center', justifyContent: 'center' },

@@ -752,6 +752,13 @@ export default function SurahScreen() {
                 offset: PAGE_ITEM_HEIGHT * index,
                 index,
               })}
+              onScrollToIndexFailed={(info) => {
+                const targetOffset = PAGE_ITEM_HEIGHT * info.index;
+                mushafFlatListRef.current?.scrollToOffset({ offset: targetOffset, animated: false });
+                setTimeout(() => {
+                  mushafFlatListRef.current?.scrollToIndex({ index: info.index, animated: false, viewPosition: 0 });
+                }, 80);
+              }}
               renderItem={({ item: pageNum }) => (
                 <TouchableOpacity
                   activeOpacity={1}
