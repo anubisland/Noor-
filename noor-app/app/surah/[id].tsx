@@ -169,6 +169,14 @@ export default function SurahScreen() {
     return surahsMetadata.find((s) => s.id === firstSurahId) || surahMeta;
   }, [viewMode, currentVisiblePage, surahMeta, surahAyahs]);
 
+  const currentStopLabel = useMemo(() => {
+    const key = stopAyahByPage[currentVisiblePage];
+    if (!key) return null;
+    const [stopSurahId, stopAyahNumber] = key.split(':');
+    const stopSurahName = surahsMetadata.find((s) => s.id === Number(stopSurahId))?.name || '';
+    return `${stopSurahName} • الآية ${toArabicDigits(stopAyahNumber)}`;
+  }, [stopAyahByPage, currentVisiblePage]);
+
   const flatListRef = useRef<FlatList>(null);
   const mushafFlatListRef = useRef<FlatList>(null);
   const repeatRef = useRef(0);
@@ -730,8 +738,14 @@ export default function SurahScreen() {
             viewMode === 'mushaf' ? styles.visibleView : styles.invisibleView,
           ]}
         >
-          {/* Hint as a top line (not a floating overlay) */}
+          {/* Stop marker + hint as top lines, not floating over the mushaf page. */}
           <View style={styles.mushafHintBar}>
+            {currentStopLabel ? (
+              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary }]}>
+                <Ionicons name="flag" size={13} color="#FFF" />
+                <Text style={styles.mushafStopBadgeText}>توقف عند {currentStopLabel}</Text>
+              </View>
+            ) : null}
             <Text style={[styles.mushafHintText, { color: colors.textSecondary }]}>
               اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
             </Text>
@@ -777,19 +791,6 @@ export default function SurahScreen() {
                     fontSize={fontSize}
                     dims={mushafDims}
                   />
-                  {(() => {
-                    const v = stopAyahByPage[pageNum];
-                    if (!v) return null;
-                    const [sidS, anS] = v.split(':');
-                    const sName = surahsMetadata.find((s) => s.id === Number(sidS))?.name || '';
-                    const aAr = anS.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d, 10)]);
-                    return (
-                      <View style={[styles.mushafStopBadge, { backgroundColor: colors.secondary }]}>
-                        <Ionicons name="flag" size={13} color="#FFF" />
-                        <Text style={styles.mushafStopBadgeText}>توقف عند {sName} • الآية {aAr}</Text>
-                      </View>
-                    );
-                  })()}
                 </TouchableOpacity>
               )}
               contentContainerStyle={styles.mushafContent}
@@ -1233,6 +1234,7 @@ const styles = StyleSheet.create({
   },
   mushafHintBar: {
     alignItems: 'center',
+    gap: 4,
     paddingVertical: 5,
     paddingHorizontal: Spacing.md,
   },
@@ -1245,7 +1247,16 @@ const styles = StyleSheet.create({
   },
   mushafPageTouch: {
     width: '100%',
-    position: 'relative',
+  },
+  mushafStopFixedBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    alignSelf: 'center',
+    gap: Spacing.xs,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.md,
   },
   mushafStopBadge: {
     position: 'absolute',

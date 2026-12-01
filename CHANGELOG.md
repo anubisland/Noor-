@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.19] - 2026-11-30
+
+### Fixed
+- **عدم تغطية شريط «توقف عند…» لعنوان السورة أو أول صفحة**: كان شريط التوقف موضوعًا بطبقة عائمة أعلى صفحة المصحف، فيركب بصريًا على أعلى الصفحة/اسم السورة ويغطي جزءًا منها. صار شريط التوقف الآن **سطرًا عاديًا فوق منطقة الصفحة ويأخذ مساحته الخاصة**، فلا يغطي اسم السورة ولا أول آية.
+
 ## [2.3.18] - 2026-11-30
 
 ### Fixed

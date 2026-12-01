@@ -1,6 +1,6 @@
 {
   "name": "noor-quran",
-  "version": "2.3.18",
+  "version": "2.3.19",
   "description": "تطبيق زاد القرآن الكريم",
   "main": "index.js",
   "scripts": {
