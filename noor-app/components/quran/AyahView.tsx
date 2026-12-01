@@ -29,6 +29,8 @@ interface AyahViewProps {
   onToggleActions?: () => void;
   /** Position in the list; enables alternating row background. */
   index?: number;
+  /** Which reader mode a new bookmark should be tagged with. Defaults to 'list'. */
+  bookmarkMode?: 'list' | 'mushaf';
 }
 
 export default function AyahView({
@@ -47,6 +49,7 @@ export default function AyahView({
   showActions,
   onToggleActions,
   index,
+  bookmarkMode = 'list',
 }: AyahViewProps) {
   const { colors } = useTheme();
   const { addBookmark, removeBookmark, isBookmarked, bookmarks, selectedEnglishTafsir } = useApp();
@@ -94,7 +97,7 @@ export default function AyahView({
       const bm = bookmarks.find((b) => b.surahId === surahId && b.ayahNumber === ayahNumber);
       if (bm) removeBookmark(bm.id);
     } else {
-      addBookmark({ surahId, surahName, ayahNumber, mode: 'list' });
+      addBookmark({ surahId, surahName, ayahNumber, mode: bookmarkMode });
     }
   };
 

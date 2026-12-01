@@ -58,8 +58,10 @@ export default function SurahScreen() {
   const [showMushafSearch, setShowMushafSearch] = useState(false);
   // Paper-mushaf page whose ayah list is open (tap a page to choose a stop/favourite).
   const [mushafPickerPage, setMushafPickerPage] = useState<number | null>(null);
-  // Per-page stop marker: page -> ayah number the reader stopped on.
-  const [stopAyahByPage, setStopAyahByPage] = useState<Record<number, number>>({});
+  // Per-page stop marker: page -> "${surahId}:${ayahNumber}" the reader stopped
+  // on. Keyed by surah+ayah so short-surah pages (several surahs on one page)
+  // never collide on a bare ayah number.
+  const [stopAyahByPage, setStopAyahByPage] = useState<Record<number, string>>({});
 
   const filteredSurahs = useMemo(() => {
     if (!surahSearchQuery.trim()) return surahsMetadata;
@@ -98,12 +100,18 @@ export default function SurahScreen() {
 
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
   const surahAyahs = quranData.find((s) => s.id === surahId)?.ayahs || [];
+  // Page the reader opens on: this surah's first Mushaf page.
+  const startPage = surahMeta?.page || surahAyahs[0]?.page || 1;
 
+  // The paper mushaf is a CONTINUOUS 1..604 reading surface (like a real
+  // mushaf), so a reader can flow across surah boundaries. Indexing helpers
+  // below rely on indexOf(page) === page - 1, which this ordering guarantees.
+  const TOTAL_PAGES = 604;
   const surahPages = useMemo(() => {
-    const pagesSet = new Set<number>();
-    surahAyahs.forEach((a) => pagesSet.add(a.page));
-    return Array.from(pagesSet).sort((a, b) => a - b);
-  }, [surahAyahs]);
+    const arr: number[] = [];
+    for (let p = 1; p <= TOTAL_PAGES; p++) arr.push(p);
+    return arr;
+  }, []);
 
   // Measure the actual mushaf scroll area so each page fills it EXACTLY
   // (no fragment of the next page peeks at the bottom). Falls back to the
@@ -128,10 +136,23 @@ export default function SurahScreen() {
   const PAGE_ITEM_HEIGHT = mushafDims.itemHeight;
 
   const [currentVisibleAyah, setCurrentVisibleAyah] = useState<number>(1);
-  const [currentVisiblePage, setCurrentVisiblePage] = useState<number>(surahPages[0] || 1);
+  const [currentVisiblePage, setCurrentVisiblePage] = useState<number>(startPage);
 
   const currentVisibleAyahRef = useRef<number>(1);
-  const currentVisiblePageRef = useRef<number>(surahPages[0] || 1);
+  const currentVisiblePageRef = useRef<number>(startPage);
+  const didInitMushafScroll = useRef<boolean>(false);
+
+  // In the continuous paper mushaf, show the surah that the visible page
+  // belongs to (a page may be shared by two surahs). In list mode keep the
+  // opened surah.
+  const visibleSurahId = useMemo(
+    () => getAyahsByPage(currentVisiblePage)[0]?.surahId ?? surahId,
+    [currentVisiblePage, surahId]
+  );
+  const displaySurah = useMemo(() => {
+    if (viewMode !== 'mushaf') return surahMeta;
+    return surahsMetadata.find((s) => s.id === visibleSurahId) || surahMeta;
+  }, [viewMode, visibleSurahId, surahMeta]);
 
   const flatListRef = useRef<FlatList>(null);
   const mushafFlatListRef = useRef<FlatList>(null);
@@ -270,7 +291,7 @@ export default function SurahScreen() {
       const targetAyah = surahAyahs.find((a) => a.ayahNumber === targetNum);
       const targetPage = targetAyah?.page;
       const idx = targetPage != null ? surahPages.indexOf(targetPage) : -1;
-      if (targetPage != null) setStopAyahByPage((prev) => ({ ...prev, [targetPage]: targetNum }));
+      if (targetPage != null) setStopAyahByPage((prev) => ({ ...prev, [targetPage]: `${surahId}:${targetNum}` }));
       if (idx >= 0) {
         setTimeout(() => {
           try {
@@ -315,6 +336,23 @@ export default function SurahScreen() {
       }
     }
   }, [initialPage, viewMode, surahPages, PAGE_ITEM_HEIGHT]);
+
+  // Opening in the paper mushaf with no explicit page/ayah: scroll to this
+  // surah's start page (the continuous list otherwise opens at page 1).
+  useEffect(() => {
+    if (viewMode !== 'mushaf' || initialPage || initialAyah) return;
+    if (didInitMushafScroll.current) return;
+    didInitMushafScroll.current = true;
+    const idx = Math.max(0, startPage - 1);
+    const t = setTimeout(() => {
+      try {
+        mushafFlatListRef.current?.scrollToIndex({ index: idx, animated: false, viewPosition: 0 });
+      } catch {
+        mushafFlatListRef.current?.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: false });
+      }
+    }, 60);
+    return () => clearTimeout(t);
+  }, [viewMode, initialPage, initialAyah, startPage, PAGE_ITEM_HEIGHT]);
 
   useEffect(() => { repeatRef.current = repeatCount; }, [repeatCount]);
 
@@ -448,7 +486,7 @@ export default function SurahScreen() {
   // Mark an ayah as the reader's stop position on a paper page.
   const handleSetStop = useCallback((ayah: Ayah) => {
     if (mushafPickerPage != null) {
-      setStopAyahByPage((prev) => ({ ...prev, [mushafPickerPage]: ayah.ayahNumber }));
+      setStopAyahByPage((prev) => ({ ...prev, [mushafPickerPage]: `${ayah.surahId}:${ayah.ayahNumber}` }));
     }
   }, [mushafPickerPage]);
 
@@ -467,7 +505,7 @@ export default function SurahScreen() {
       // Transition from List (آية آية) to Mushaf
       const targetAyahNum = activeActionAyah || (currentPlayingAyah > 0 ? currentPlayingAyah : currentVisibleAyahRef.current);
       const targetAyahObj = surahAyahs.find((a) => a.ayahNumber === targetAyahNum) || surahAyahs[0];
-      const targetPage = targetAyahObj ? targetAyahObj.page : (surahPages[0] || 1);
+      const targetPage = targetAyahObj ? targetAyahObj.page : (startPage || 1);
       const targetPageIndex = surahPages.indexOf(targetPage);
 
       currentVisiblePageRef.current = targetPage;
@@ -528,8 +566,8 @@ export default function SurahScreen() {
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
-        title={surahMeta.name}
-        subtitle={`${surahMeta.nameEn} • ${surahMeta.versesCount} آية • ص ${surahMeta.page}`}
+        title={displaySurah?.name ?? surahMeta.name}
+        subtitle={`${displaySurah?.nameEn ?? surahMeta.nameEn} • ${displaySurah?.versesCount ?? surahMeta.versesCount} آية • ص ${displaySurah?.page ?? surahMeta.page}`}
         showBack
         onTitlePress={() => setShowSurahPicker(true)}
         rightIcon="options-outline"
@@ -562,7 +600,7 @@ export default function SurahScreen() {
             >
               <Ionicons name="albums-outline" size={16} color="#1B7F5A" />
               <Text style={[styles.toolbarPillText, { color: '#1B7F5A', fontWeight: '700' }]} numberOfLines={1}>
-                فهرس السور ({surahMeta.name})
+                فهرس السور ({displaySurah?.name ?? surahMeta.name})
               </Text>
             </TouchableOpacity>
 
@@ -728,14 +766,19 @@ export default function SurahScreen() {
                     fontSize={fontSize}
                     dims={mushafDims}
                   />
-                  {stopAyahByPage[pageNum] != null && (
-                    <View style={[styles.mushafStopBadge, { backgroundColor: colors.secondary }]}>
-                      <Ionicons name="flag" size={13} color="#FFF" />
-                      <Text style={styles.mushafStopBadgeText}>
-                        توقف عند الآية {String(stopAyahByPage[pageNum]).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d, 10)])}
-                      </Text>
-                    </View>
-                  )}
+                  {(() => {
+                    const v = stopAyahByPage[pageNum];
+                    if (!v) return null;
+                    const [sidS, anS] = v.split(':');
+                    const sName = surahsMetadata.find((s) => s.id === Number(sidS))?.name || '';
+                    const aAr = anS.replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d, 10)]);
+                    return (
+                      <View style={[styles.mushafStopBadge, { backgroundColor: colors.secondary }]}>
+                        <Ionicons name="flag" size={13} color="#FFF" />
+                        <Text style={styles.mushafStopBadgeText}>توقف عند {sName} • الآية {aAr}</Text>
+                      </View>
+                    );
+                  })()}
                 </TouchableOpacity>
               )}
               contentContainerStyle={styles.mushafContent}
@@ -848,7 +891,7 @@ export default function SurahScreen() {
       <MushafPageAyahsModal
         visible={mushafPickerPage != null}
         pageNumber={mushafPickerPage}
-        stopAyahNumber={mushafPickerPage != null ? stopAyahByPage[mushafPickerPage] : undefined}
+        stopKey={mushafPickerPage != null ? stopAyahByPage[mushafPickerPage] : undefined}
         onClose={() => setMushafPickerPage(null)}
         onSetStop={handleSetStop}
         onOpenInList={handleOpenAyahInList}
