@@ -28,6 +28,9 @@ const allTranslations = [...englishTranslation, ...englishBatch1, ...englishBatc
 // Narrow (mobile) screens: shrink toolbar pills so the row fits without horizontal overflow.
 const COMPACT = Dimensions.get('window').width < 768;
 
+const toArabicDigits = (num: number | string): string =>
+  String(num).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d, 10)]);
+
 export default function SurahScreen() {
   const { id, initialMode, initialAyah, initialPage } = useLocalSearchParams<{ id: string; initialMode?: 'list' | 'mushaf'; initialAyah?: string; initialPage?: string }>();
   const surahId = parseInt(id || '1');
@@ -568,7 +571,7 @@ export default function SurahScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title={displaySurah?.name ?? surahMeta.name}
-        subtitle={`${displaySurah?.nameEn ?? surahMeta.nameEn} • ${displaySurah?.versesCount ?? surahMeta.versesCount} آية • ص ${viewMode === 'mushaf' ? currentVisiblePage : surahMeta.page}`}
+        subtitle={`${toArabicDigits(displaySurah?.versesCount ?? surahMeta.versesCount)} آية • الصفحة ${toArabicDigits(currentVisiblePage)}`}
         showBack
         onTitlePress={() => setShowSurahPicker(true)}
         rightIcon="options-outline"

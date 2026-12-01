@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.18] - 2026-11-30
+
+### Fixed
+- **توحيد سطر عنوان السورة ومنع انقلاب الأرقام**: كان سطر العنوان يخلط الاسم الإنجليزي بالأرقام العربية وكلمتي «آية» و«ص»، فيقرأ في الأندرويد/Web بترتيب مختلف أحيانًا: يظهر عدد الآيات بجوار الصفحة أو يظهر «ص» بلا رقم واضح. صار السطر عربيًا فقط وبأرقام عربية واضحة بنفس الصيغة على المنصتين: `١٢٠ آية • الصفحة ١٠٦`.
+
 ## [2.3.17] - 2026-11-30
 
 ### Fixed
