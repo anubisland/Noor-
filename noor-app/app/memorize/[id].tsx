@@ -24,7 +24,6 @@ import Header from '../../components/ui/Header';
 import { quranData } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
 import { audioService } from '../../services/audioService';
-import { srmdnLookup } from '../../data/mutashabihat-from-srmdn';
 import { RECITERS } from '../../constants/config';
 
 type Mode = 'repetition' | 'fill_blank' | 'ordering' | 'voice_test' | 'tasmi';
@@ -875,33 +874,6 @@ export default function MemorizeScreen() {
                 </TouchableOpacity>
               </View>
             </View>
-
-            {/* Mutashabihat (Similar Verses) */}
-            {(() => {
-              const ayahKey = `${surahId}:${currentAyah}`;
-              const similar = srmdnLookup[ayahKey];
-              if (!similar || similar.length === 0) return null;
-              const [sSim, aSim] = similar[0].ayah.split(':');
-              const surahSim = surahsMetadata.find((s) => s.id === parseInt(sSim));
-              return (
-                <TouchableOpacity
-                  style={[styles.similarCard, { backgroundColor: '#16A085' + '12', borderColor: '#16A085' + '40' }]}
-                  activeOpacity={0.7}
-                  onPress={() => {
-                    Alert.alert(
-                      'آية متشابهة',
-                      `سورة ${surahSim?.name || sSim} - الآية ${aSim}\n\n${(similar[0] as any).note || similar[0].noteAr || ''}`
-                    );
-                  }}
-                >
-                  <Ionicons name="git-compare" size={18} color="#16A085" />
-                  <Text style={styles.similarText}>
-                    آية متشابهة: سورة {surahSim?.name || sSim} - آية {toArabicDigits(parseInt(aSim))}
-                  </Text>
-                  <Ionicons name="information-circle" size={18} color="#16A085" />
-                </TouchableOpacity>
-              );
-            })()}
 
             {/* Stepper Navigation across active range */}
             <View style={styles.ayahNav}>

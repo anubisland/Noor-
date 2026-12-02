@@ -6,6 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import Header from '../../components/ui/Header';
 import { asbabData } from '../../data/asbab-nuzul';
+import { asbabWahidiEvidence } from '../../data/asbab-book-evidence';
 import { surahsMetadata } from '../../data/metadata';
 import { quranData } from '../../data/quran';
 import { audioService } from '../../services/audioService';
@@ -19,6 +20,18 @@ const getAyahObj = (surahId: number, ayahNumber: number) => {
 
 const getAyahText = (surahId: number, ayahNumber: number): string => {
   return getAyahObj(surahId, ayahNumber)?.text || '';
+};
+
+const toArabicDigits = (value: number | string): string => {
+  const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
+  return String(value).replace(/[0-9]/g, (d) => arabicDigits[parseInt(d, 10)]);
+};
+
+const formatWahidiPages = (pages: number[]): string => {
+  const unique = Array.from(new Set(pages)).filter((p) => Number.isFinite(p)).sort((a, b) => a - b);
+  if (!unique.length) return '';
+  const shown = unique.slice(0, 12).map(toArabicDigits);
+  return `${shown.join('، ')}${unique.length > 12 ? '…' : ''}`;
 };
 
 function stripTashkeel(text: string): string {
@@ -75,7 +88,7 @@ export default function AsbabNuzulScreen() {
       <Header
         title={surahMeta ? surahMeta.name : 'أسباب النزول'}
         subtitle={surahMeta ? 'أسباب النزول' : undefined}
-        source="من كتاب صحيح أسباب النزول • إبراهيم محمد العلي"
+        source="مجموعة بيانات منسوبة إلى صحيح أسباب النزول لإبراهيم محمد العلي — مع شواهد مقارنة من نسخة الواحدي، دون تزكية للأسانيد"
         showBack
         onBackPress={viewSurahId > 0 ? () => setViewSurahId(0) : undefined}
         rightIcon="list-outline"
@@ -165,6 +178,8 @@ export default function AsbabNuzulScreen() {
 
         {entries.map((entry, index) => {
           const isExpanded = expandedId === index;
+          const originalIndex = asbabData.indexOf(entry);
+          const wahidiEvidence = asbabWahidiEvidence[originalIndex];
           const entrySurah = surahsMetadata.find((s) => s.id === entry.surahId);
           const ayahStart = entry.ayahs[0];
           const ayahEnd = entry.ayahs[entry.ayahs.length - 1];
@@ -254,8 +269,22 @@ export default function AsbabNuzulScreen() {
                       <Text style={[styles.contextTitle, { color: colors.primary }]}>المصدر</Text>
                     </View>
                     <Text style={[styles.contextText, { color: colors.text }]}>
-                      كتاب "صحيح أسباب النزول" - إبراهيم محمد العلي
+                      نُسبة المادة: مجموعة بيانات منسوبة إلى «صحيح أسباب النزول» — إبراهيم محمد العلي.
+                      التطبيق يتحقق من مراجع الآيات داخل المصحف، ولا يحكم بصحة أو ضعف إسناد كل رواية.
                     </Text>
+                    <View style={[styles.evidenceBox, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
+                      <Text style={[styles.evidenceTitle, { color: colors.primary }]}>
+                        مقارنة بنسخة «أسباب النزول» للواحدي (OCR)
+                      </Text>
+                      <Text style={[styles.evidenceText, { color: colors.textSecondary }]}>
+                        {wahidiEvidence
+                          ? `${wahidiEvidence.confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات مقترحة: ${formatWahidiPages(wahidiEvidence.pages)}`
+                          : 'لم يُعثر على مقابل نصي مؤكد في نسخة الواحدي الحالية؛ المادة تبقى منسوبة إلى مصدر مجموعة البيانات فقط.'}
+                      </Text>
+                      <Text style={[styles.evidenceNote, { color: colors.textLight }]}>
+                        أرقام الصفحات تعود إلى نسخة النص المستخرجة بالـOCR، وقد تحتاج مراجعة بشرية للتحقق من دقة الاستخراج.
+                      </Text>
+                    </View>
                   </View>
 
                   {/* Go to Surah button */}
@@ -571,6 +600,34 @@ const styles = StyleSheet.create({
   },
   mapText: { fontSize: Fonts.sizes.md, fontWeight: '500' },
   mapCoords: { fontSize: Fonts.sizes.xs },
+  evidenceBox: {
+    marginTop: 10,
+    padding: 10,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+  },
+  evidenceTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    marginBottom: 4,
+  },
+  evidenceText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    lineHeight: 23,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+  },
+  evidenceNote: {
+    fontSize: 12,
+    fontWeight: '700',
+    lineHeight: 19,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    marginTop: 6,
+  },
   goToSurahBtn: {
     flexDirection: 'row',
     alignItems: 'center',

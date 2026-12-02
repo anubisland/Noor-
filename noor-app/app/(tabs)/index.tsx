@@ -124,7 +124,7 @@ export default function HomeScreen() {
       },
       {
         id: 'asbab',
-        title: 'أسباب التنزيل',
+        title: 'أسباب النزول',
         icon: 'time' as const,
         color: '#8E44AD',
         cardBg: '#F8F3FB',

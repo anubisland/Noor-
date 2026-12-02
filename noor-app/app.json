@@ -22,7 +22,7 @@
       }
     },
     "android": {
-      "versionCode": 39,
+      "versionCode": 40,
       "supportsRtl": true,
       "adaptiveIcon": {
         "backgroundColor": "#0D7C5F"

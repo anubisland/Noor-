@@ -18,9 +18,11 @@ import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stri
 import Header from '../../components/ui/Header';
 import { mutashabihatData, MutashabihatGroup } from '../../data/mutashabihat';
 import { mutashabihatByAyah } from '../../data/mutashabihat-from-waqar';
+import { mutashabihatKaramaniEvidence } from '../../data/mutashabihat-book-evidence';
 import { quranData } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
 import { audioService } from '../../services/audioService';
+import { findOriginalRanges, normalizeArabic, normalizeWithMap } from '../../services/arabicSearch';
 
 const { width } = Dimensions.get('window');
 
@@ -39,6 +41,51 @@ const getAyahObj = (surahId: number, ayahNumber: number) => {
 
 const getAyahText = (surahId: number, ayahNumber: number): string => {
   return getAyahObj(surahId, ayahNumber)?.text || '';
+};
+
+const mergeOriginalRanges = (ranges: Array<[number, number]>): Array<[number, number]> => {
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const merged: Array<[number, number]> = [];
+  for (const range of sorted) {
+    const last = merged[merged.length - 1];
+    if (last && range[0] <= last[1]) {
+      last[1] = Math.max(last[1], range[1]);
+    } else {
+      merged.push([range[0], range[1]]);
+    }
+  }
+  return merged;
+};
+
+const buildHighlightedSegments = (text: string, highlights: string[]) => {
+  if (!text || !highlights?.length) return [{ text, highlighted: false }];
+  const { normalized, map } = normalizeWithMap(text);
+  const ranges: Array<[number, number]> = [];
+  highlights.forEach((word) => {
+    const normalizedWord = normalizeArabic(word);
+    if (normalizedWord) ranges.push(...findOriginalRanges(normalized, map, normalizedWord));
+  });
+  if (ranges.length === 0) return [{ text, highlighted: false }];
+
+  const segments: { text: string; highlighted: boolean }[] = [];
+  let cursor = 0;
+  mergeOriginalRanges(ranges).forEach(([start, end]) => {
+    if (start >= end || start > text.length) return;
+    const safeStart = Math.max(cursor, start);
+    const safeEnd = Math.min(text.length, end);
+    if (safeStart > cursor) segments.push({ text: text.slice(cursor, safeStart), highlighted: false });
+    if (safeEnd > safeStart) segments.push({ text: text.slice(safeStart, safeEnd), highlighted: true });
+    cursor = Math.max(cursor, safeEnd);
+  });
+  if (cursor < text.length) segments.push({ text: text.slice(cursor), highlighted: false });
+  return segments;
+};
+
+const formatBookPages = (pages: number[]): string => {
+  const unique = Array.from(new Set(pages)).filter((p) => Number.isFinite(p)).sort((a, b) => a - b);
+  if (!unique.length) return '';
+  const shown = unique.slice(0, 12).map(toArabicDigits);
+  return `${shown.join('، ')}${unique.length > 12 ? '…' : ''}`;
 };
 
 const formatSurahName = (name: string): string => {
@@ -157,20 +204,7 @@ export default function MutashabihatScreen() {
   }, [selectedThematicLevel]);
 
   const renderHighlightedThematicText = (text: string, highlights: string[]) => {
-    if (!highlights || highlights.length === 0) {
-      return <Text style={[styles.thematicVerseText, { color: colors.text }]}>{text}</Text>;
-    }
-    const parts: { text: string; highlighted: boolean }[] = [];
-    let remaining = text;
-    highlights.forEach((word) => {
-      const idx = remaining.indexOf(word);
-      if (idx >= 0) {
-        if (idx > 0) parts.push({ text: remaining.substring(0, idx), highlighted: false });
-        parts.push({ text: word, highlighted: true });
-        remaining = remaining.substring(idx + word.length);
-      }
-    });
-    if (remaining) parts.push({ text: remaining, highlighted: false });
+    const parts = buildHighlightedSegments(text, highlights);
 
     return (
       <Text style={[styles.thematicVerseText, { color: colors.text }]}>
@@ -198,7 +232,7 @@ export default function MutashabihatScreen() {
       <Header
         title="المتشابهات القرآنية"
         subtitle="الفهرس الشامل للمواضع • المجموعات الموضوعية"
-        source="تعداد المواضع من مجموعة بيانات مفتوحة (Waqar/Quran_Mutashabihat) — قابلة للتحقق من نصّ القرآن"
+        source="التعداد الشامل من Waqar144/Quran_Mutashabihat_Data، والمجموعات الموضوعية تُعرض بنص المصحف الرسمي مع شواهد مقارنة من الكرماني"
         showBack
       />
 
@@ -477,7 +511,10 @@ export default function MutashabihatScreen() {
                               <Ionicons name="volume-high" size={14} color={colors.primary} />
                             </TouchableOpacity>
                           </View>
-                          {renderHighlightedThematicText(verse.text, verse.highlightWords)}
+                           {renderHighlightedThematicText(
+                             getAyahText(verse.surahId, verse.ayahNumber) || verse.text,
+                             verse.highlightWords
+                           )}
                         </View>
                       ))}
 
@@ -487,6 +524,22 @@ export default function MutashabihatScreen() {
                         <View style={styles.thematicTipBody}>
                           <Text style={[styles.thematicTipLabel, { color: colors.gold }]}>نصيحة للتمييز:</Text>
                           <Text style={[styles.thematicTipText, { color: colors.text }]}>{item.tip}</Text>
+                        </View>
+                      </View>
+
+                      {/* Book evidence */}
+                      <View style={[styles.thematicSourceCard, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
+                        <Ionicons name="library-outline" size={20} color={colors.secondary} />
+                        <View style={styles.thematicTipBody}>
+                          <Text style={[styles.thematicSourceTitle, { color: colors.secondary }]}>شاهد من «البرهان» للكرماني</Text>
+                          <Text style={[styles.thematicSourceText, { color: colors.textSecondary }]}>
+                            {mutashabihatKaramaniEvidence[item.id]
+                              ? `${mutashabihatKaramaniEvidence[item.id].confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات مقترحة: ${formatBookPages(mutashabihatKaramaniEvidence[item.id].pages)}`
+                              : 'لم يُعثر على شاهد نصي مؤكد في نسخة الكرماني الحالية؛ المجموعة معروضة كنص قرآني ومقارنة تحريرية.'}
+                          </Text>
+                          <Text style={[styles.thematicSourceNote, { color: colors.textLight }]}>
+                            أرقام الصفحات تعود إلى نسخة النص المستخرجة، وهي مساعدة بحثية لا تزكية شرعية مطلقة.
+                          </Text>
                         </View>
                       </View>
                     </View>
@@ -974,6 +1027,37 @@ const styles = StyleSheet.create({
   },
   highlightWord: {
     fontWeight: 'bold',
+  },
+  thematicSourceCard: {
+    flexDirection: rtlRow,
+    alignItems: 'flex-start',
+    gap: Spacing.sm,
+    padding: Spacing.md,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    marginTop: Spacing.md,
+  },
+  thematicSourceTitle: {
+    fontSize: 14,
+    fontWeight: '900',
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    marginBottom: 4,
+  },
+  thematicSourceText: {
+    fontSize: 13.5,
+    fontWeight: '600',
+    lineHeight: 23,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+  },
+  thematicSourceNote: {
+    fontSize: 12,
+    fontWeight: '700',
+    lineHeight: 19,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    marginTop: 6,
   },
   thematicTipCard: {
     flexDirection: rtlRow,

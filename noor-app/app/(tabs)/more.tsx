@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platfo
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
+import { useRouter } from 'expo-router';
 import {  Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText } from '../../constants/theme';
 import { ALL_TAFSIR_SOURCES, RECITERS, APP_CONFIG } from '../../constants/config';
 import { isOnDemandSource } from '../../services/tafsirRemote';
@@ -10,94 +11,9 @@ import FontScalePicker from '../../components/settings/FontScalePicker';
 
 const toArabicDigits = (str: string) => str.replace(/[0-9]/g, (d) => ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'][parseInt(d, 10)]);
 
-// Sources per section, derived from the actual data modules the app ships.
-const SECTION_SOURCES: { section: string; icon: keyof typeof Ionicons.glyphMap; sources: string[] }[] = [
-  {
-    section: 'المصحف (النص والصفحات)',
-    icon: 'book',
-    sources: [
-      'النص العثماني المصحف الشريف (مصحف المدينة النبوية)',
-      'ترقيم الصفحات والأجزاء: مصحف المدينة (٦٠٤ صفحة، ٣٠ جزء)',
-    ],
-  },
-  {
-    section: 'المصحف الورقي (الصور)',
-    icon: 'grid',
-    sources: [
-      'صور صفحات مصحف المدينة النبوية من مشروع Tanzil عبر quran.com',
-    ],
-  },
-  {
-    section: 'التلاوة',
-    icon: 'volume-high',
-    sources: [
-      'ملفات التلاوة من AlQuran Cloud / Quran Foundation (cdn.islamic.network)',
-      'قرّاء: الحصري، المنشاوي، عبد الباسط، العفاسي، الحذيفي',
-    ],
-  },
-  {
-    section: 'التفاسير',
-    icon: 'book',
-    sources: [
-      'التفسير الميسر — مجمع الملك فهد لطباعة المصحف الشريف',
-      'تفسير الجلالين، تيسير السعدي، الوسيط (طنطاوي)، معالم التنزيل للبغوي',
-    ],
-  },
-  {
-    section: 'الترجمة الإنجليزية',
-    icon: 'language',
-    sources: [
-      'ترجمة بمعنى القرآن بالأسلوب المعروف لـ Saheeh International',
-    ],
-  },
-  {
-    section: 'المتشابهات',
-    icon: 'git-compare',
-    sources: [
-      'مجموعة بيانات Waqar144/Quran_Mutashabihat_Data (تعداد المواضع الشامل)',
-      'مجموعات موضوعية محرّرة يدويًا',
-    ],
-  },
-  {
-    section: 'أسباب النزول',
-    icon: 'time',
-    sources: [
-      'كتاب صحيح أسباب النزول — إبراهيم محمد العلي',
-    ],
-  },
-  {
-    section: 'فهرس ألفاظ القرآن',
-    icon: 'albums',
-    sources: [
-      'مبني من نصّ القرآن داخل التطبيق بمنهجية مستوحاة من المعجم المفهرس لعبد الباقي',
-    ],
-  },
-  {
-    section: 'الأذكار',
-    icon: 'moon',
-    sources: [
-      'حصن المسلم (dataset: Adhkar-json) — ١٣٢ تصنيفًا',
-    ],
-  },
-  {
-    section: 'الأدعية القرآنية',
-    icon: 'sparkles',
-    sources: [
-      'مجموعة أدعية من القرآن الكريم مرتّبة حسب السور',
-    ],
-  },
-  {
-    section: 'الموضوعي (مواضيع القرآن)',
-    icon: 'layers',
-    sources: [
-      'مواضيع محرّرة يدويًا مع آيات وأحاديث',
-      'فهرس موضوعي من Quranpedia (topics)',
-    ],
-  },
-];
-
 export default function MoreScreen() {
   const { colors, toggleTheme, isDark } = useTheme();
+  const router = useRouter();
   const {
     fontSize,
     setFontSize,
@@ -292,29 +208,32 @@ export default function MoreScreen() {
           );
         })}
 
-        {/* Sources per section (مصادر الأقسام) — taken from the app data sources */}
+        {/* Sources per section (مصادر الأقسام) — moved to its own screen */}
         <View style={[styles.sectionHeaderWrapper, { marginTop: Spacing.xl }]}>
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>مصادر الأقسام</Text>
+          <Text style={[styles.sectionTitle, { color: colors.text }]}>التوثيق والمصادر</Text>
           <Text style={[styles.tafsirHint, { color: colors.textSecondary }]}>
-            مصادر البيانات المعتمدة في كل قسم
+            افتح شاشة مستقلة لعرض مصادر التطبيق وحدود كل قسم
           </Text>
         </View>
-        {SECTION_SOURCES.map((item) => (
-          <View
-            key={item.section}
-            style={[styles.sourceItem, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
-          >
-            <View style={styles.sourceHeader}>
-              <Ionicons name={item.icon} size={20} color={colors.primary} />
-              <Text style={[styles.sourceSection, { color: colors.text }]}>{item.section}</Text>
+
+        <TouchableOpacity
+          onPress={() => router.push('/section-sources')}
+          style={[styles.settingItem, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
+          activeOpacity={0.75}
+        >
+          <View style={styles.settingLeft}>
+            <View style={[styles.docIcon, { backgroundColor: colors.primaryLight }]}>
+              <Ionicons name="document-text" size={20} color={colors.primary} />
             </View>
-            {item.sources.map((s, i) => (
-              <Text key={i} style={[styles.sourceLine, { color: colors.textSecondary }]}>
-                • {s}
+            <View>
+              <Text style={[styles.settingText, { color: colors.text }]}>مصادر وتوثيق الأقسام</Text>
+              <Text style={[styles.settingHint, { color: colors.textSecondary }]}>
+                المصحف، المتشابهات، أسباب النزول، التفسير، وغيرها
               </Text>
-            ))}
+            </View>
           </View>
-        ))}
+          <Ionicons name="chevron-forward" size={22} color={colors.textLight} />
+        </TouchableOpacity>
 
         {/* About App */}
         <View style={[styles.sectionHeaderWrapper, { marginTop: Spacing.xl }]}>
@@ -472,6 +391,20 @@ const styles = StyleSheet.create({
     textAlign: rtlText,
     writingDirection: 'rtl',
     marginTop: 2,
+  },
+  docIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  settingHint: {
+    fontSize: 12,
+    fontWeight: '700',
+    marginTop: 2,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
   },
   appInfo: {
     alignItems: 'center',
