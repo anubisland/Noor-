@@ -28,6 +28,12 @@ const { width } = Dimensions.get('window');
 
 type MainTab = 'comprehensive' | 'thematic';
 type ThematicLevel = 'all' | 'surah' | 'juz' | 'quran';
+type ThematicBookFilter = 'all' | 'witnessed' | 'review';
+
+// A thematic group counts as "witnessed" only when it has a documented Karamani
+// text-evidence entry (see data/mutashabihat-book-evidence.ts). Anything else is a
+// review candidate — it is NOT a witness claim and is never presented as one.
+const hasKaramaniWitness = (id: string): boolean => Boolean(mutashabihatKaramaniEvidence[id]);
 
 const toArabicDigits = (num: number | string): string => {
   const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -106,6 +112,7 @@ export default function MutashabihatScreen() {
 
   // --- THEMATIC TAB STATE (55 groups) ---
   const [selectedThematicLevel, setSelectedThematicLevel] = useState<ThematicLevel>('all');
+  const [thematicBookFilter, setThematicBookFilter] = useState<ThematicBookFilter>('all');
   const [expandedThematicGroup, setExpandedThematicGroup] = useState<string | null>(null);
 
   // Audio Play helper
@@ -198,10 +205,29 @@ export default function MutashabihatScreen() {
   }, [selectedWaqarSurahId]);
 
   // --- THEMATIC DATA PREPARATION ---
-  const filteredThematicGroups = useMemo(() => {
+  const levelFilteredThematic = useMemo(() => {
     if (selectedThematicLevel === 'all') return mutashabihatData;
     return mutashabihatData.filter((g) => g.level === selectedThematicLevel);
   }, [selectedThematicLevel]);
+
+  const thematicFilterCounts = useMemo(() => {
+    const witnessed = levelFilteredThematic.filter((g) => hasKaramaniWitness(g.id)).length;
+    return {
+      total: levelFilteredThematic.length,
+      witnessed,
+      review: levelFilteredThematic.length - witnessed,
+    };
+  }, [levelFilteredThematic]);
+
+  const filteredThematicGroups = useMemo(() => {
+    if (thematicBookFilter === 'witnessed') {
+      return levelFilteredThematic.filter((g) => hasKaramaniWitness(g.id));
+    }
+    if (thematicBookFilter === 'review') {
+      return levelFilteredThematic.filter((g) => !hasKaramaniWitness(g.id));
+    }
+    return levelFilteredThematic;
+  }, [levelFilteredThematic, thematicBookFilter]);
 
   const renderHighlightedThematicText = (text: string, highlights: string[]) => {
     const parts = buildHighlightedSegments(text, highlights);
@@ -451,12 +477,56 @@ export default function MutashabihatScreen() {
             ))}
           </View>
 
+          {/* Book-witness filter (all / documented / review backlog) */}
+          <View style={styles.bookFilterRow}>
+            {([
+              { key: 'all', label: `الكل (${toArabicDigits(thematicFilterCounts.total)})`, icon: 'albums-outline' },
+              { key: 'witnessed', label: `الموثَّق (${toArabicDigits(thematicFilterCounts.witnessed)})`, icon: 'checkmark-circle' },
+              { key: 'review', label: `للمراجعة (${toArabicDigits(thematicFilterCounts.review)})`, icon: 'clipboard-outline' },
+            ] as const).map((f) => {
+              const active = thematicBookFilter === f.key;
+              return (
+                <TouchableOpacity
+                  key={f.key}
+                  onPress={() => setThematicBookFilter(f.key)}
+                  style={[
+                    styles.bookFilterChip,
+                    { borderColor: active ? colors.primary : colors.border },
+                    active && { backgroundColor: colors.primary },
+                  ]}
+                >
+                  <Ionicons name={f.icon} size={15} color={active ? '#FFF' : colors.textSecondary} />
+                  <Text style={[styles.bookFilterChipText, { color: active ? '#FFF' : colors.textSecondary }]}>
+                    {f.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {thematicBookFilter === 'review' && thematicFilterCounts.review > 0 && (
+            <Text style={[styles.bookFilterHint, { color: colors.textSecondary }]}>
+              هذه المجموعات لا يوجد لها بعدُ شاهدٌ موثَّق من «البرهان» للكرماني؛ معروضة للمراجعة مقابل الكتاب، ولا تُعدُّ شواهد.
+            </Text>
+          )}
+
           {/* Groups List */}
           <FlatList
             data={filteredThematicGroups}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.listPadding}
             showsVerticalScrollIndicator={false}
+            ListEmptyComponent={
+              <View style={styles.emptyContainer}>
+                <Ionicons name="search-outline" size={44} color={colors.textLight} />
+                <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
+                  {thematicBookFilter === 'witnessed'
+                    ? 'لا توجد مجموعات موثَّقة من الكرماني بهذا المستوى'
+                    : thematicBookFilter === 'review'
+                    ? 'كل مجموعات هذا المستوى لها شاهد موثَّق من الكرماني'
+                    : 'لا توجد مجموعات بهذا المستوى'}
+                </Text>
+              </View>
+            }
             renderItem={({ item }) => {
               const isExpanded = expandedThematicGroup === item.id;
 
@@ -955,6 +1025,34 @@ const styles = StyleSheet.create({
   thematicLevelText: {
     fontSize: Fonts.sizes.xs,
     fontWeight: '700',
+  },
+  bookFilterRow: {
+    flexDirection: 'row',
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  bookFilterChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 6,
+    borderRadius: BorderRadius.full,
+    borderWidth: 1,
+  },
+  bookFilterChipText: {
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '700',
+  },
+  bookFilterHint: {
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '600',
+    lineHeight: 19,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    paddingHorizontal: Spacing.lg,
+    paddingBottom: Spacing.sm,
   },
   thematicCard: {
     padding: Spacing.md,

@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.25] - 2026-12-02
+
+### Added
+- **مرشِّح الشاهد في المجموعات الموضوعية للمتشابهات**: أصبح في تبويب «الموضوعية» ثلاثة أوضاع — «الكل»، و«الموثَّق» (المجموعات التي لها شاهد نصّي موثَّق من «البرهان» للكرماني فقط)، و«للمراجعة» (المجموعات التي لا شاهد موثَّق لها بعد). الوضع الأخير قائمة مراجعة للمقابل مقابل الكتاب، ومكتوب صراحةً أنها لا تُعدّ شواهد، فلا يُنشر أي نصّ غير موثَّق.
+
+
 ## [2.3.24] - 2026-12-02
 
 ### Added
