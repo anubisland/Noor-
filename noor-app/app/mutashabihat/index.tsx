@@ -527,21 +527,18 @@ export default function MutashabihatScreen() {
                         </View>
                       </View>
 
-                      {/* Book evidence */}
-                      <View style={[styles.thematicSourceCard, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
-                        <Ionicons name="library-outline" size={20} color={colors.secondary} />
-                        <View style={styles.thematicTipBody}>
-                          <Text style={[styles.thematicSourceTitle, { color: colors.secondary }]}>شاهد من «البرهان» للكرماني</Text>
-                          <Text style={[styles.thematicSourceText, { color: colors.textSecondary }]}>
-                            {mutashabihatKaramaniEvidence[item.id]
-                              ? `${mutashabihatKaramaniEvidence[item.id].confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات مقترحة: ${formatBookPages(mutashabihatKaramaniEvidence[item.id].pages)}`
-                              : 'لم يُعثر على شاهد نصي مؤكد في نسخة الكرماني الحالية؛ المجموعة معروضة كنص قرآني ومقارنة تحريرية.'}
-                          </Text>
-                          <Text style={[styles.thematicSourceNote, { color: colors.textLight }]}>
-                            أرقام الصفحات تعود إلى نسخة النص المستخرجة، وهي مساعدة بحثية لا تزكية شرعية مطلقة.
-                          </Text>
-                        </View>
-                      </View>
+                       {/* Book witness — shown only when a documented match exists */}
+                       {mutashabihatKaramaniEvidence[item.id] && (
+                         <View style={[styles.thematicSourceCard, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
+                           <Ionicons name="library-outline" size={20} color={colors.secondary} />
+                           <View style={styles.thematicTipBody}>
+                             <Text style={[styles.thematicSourceTitle, { color: colors.secondary }]}>شاهد من «البرهان» للكرماني</Text>
+                             <Text style={[styles.thematicSourceText, { color: colors.textSecondary }]}>
+                               {`${mutashabihatKaramaniEvidence[item.id].confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات: ${formatBookPages(mutashabihatKaramaniEvidence[item.id].pages)}`}
+                             </Text>
+                           </View>
+                         </View>
+                       )}
                     </View>
                   )}
                 </TouchableOpacity>

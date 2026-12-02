@@ -52,10 +52,18 @@ export default function AsbabNuzulScreen() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [showSurahPicker, setShowSurahPicker] = useState(false);
   const [surahSearch, setSurahSearch] = useState('');
+  const [bookBackedOnly, setBookBackedOnly] = useState(false);
 
-  const entries = surahId > 0
-    ? asbabData.filter((e) => e.surahId === surahId)
-    : asbabData;
+  // Indices in asbabData that have a Wahidi text-evidence entry (see data/asbab-book-evidence.ts).
+  const bookBackedIndices = useMemo(() => {
+    const ids = new Set<number>();
+    asbabData.forEach((_, i) => { if (asbabWahidiEvidence[i]) ids.add(i); });
+    return ids;
+  }, []);
+
+  const entries = asbabData.filter((e, i) =>
+    (surahId === 0 || e.surahId === surahId) && (!bookBackedOnly || bookBackedIndices.has(i))
+  );
 
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
 
@@ -105,6 +113,7 @@ export default function AsbabNuzulScreen() {
             </Text>
           </View>
           <Text style={[styles.chipsTitle, { color: colors.text }]}>اختر السورة:</Text>
+          <ScrollView style={styles.chipsScroll} showsVerticalScrollIndicator={false}>
           <View style={styles.chipsRow}>
             <TouchableOpacity
               style={[styles.chip, { backgroundColor: colors.primary }]}
@@ -125,6 +134,7 @@ export default function AsbabNuzulScreen() {
               </TouchableOpacity>
             ))}
           </View>
+          </ScrollView>
           <TouchableOpacity
             style={[styles.browseBtn, { backgroundColor: colors.secondaryLight }]}
             onPress={() => { setSurahSearch(''); setShowSurahPicker(true); }}
@@ -134,6 +144,29 @@ export default function AsbabNuzulScreen() {
           </TouchableOpacity>
         </View>
       )}
+
+      {/* Book-backed (Wahidi) filter */}
+      <View style={[styles.filterBar, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
+        <TouchableOpacity
+          onPress={() => setBookBackedOnly((v) => !v)}
+          style={[styles.filterToggle, {
+            backgroundColor: bookBackedOnly ? colors.primary : colors.surfaceVariant,
+            borderColor: bookBackedOnly ? colors.primary : colors.border
+          }]}
+        >
+          <Ionicons
+            name={bookBackedOnly ? 'checkmark-circle' : 'book-outline'}
+            size={16}
+            color={bookBackedOnly ? '#FFF' : colors.textSecondary}
+          />
+          <Text style={[styles.filterToggleText, { color: bookBackedOnly ? '#FFF' : colors.textSecondary }]}>
+            الموثَّق من كتاب الواحدي فقط
+          </Text>
+        </TouchableOpacity>
+        <Text style={[styles.filterCount, { color: colors.textSecondary }]}>
+          {toArabicDigits(entries.length)} / {toArabicDigits(bookBackedOnly ? bookBackedIndices.size : asbabData.length)}
+        </Text>
+      </View>
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
 
@@ -272,19 +305,17 @@ export default function AsbabNuzulScreen() {
                       نُسبة المادة: مجموعة بيانات منسوبة إلى «صحيح أسباب النزول» — إبراهيم محمد العلي.
                       التطبيق يتحقق من مراجع الآيات داخل المصحف، ولا يحكم بصحة أو ضعف إسناد كل رواية.
                     </Text>
-                    <View style={[styles.evidenceBox, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
-                      <Text style={[styles.evidenceTitle, { color: colors.primary }]}>
-                        مقارنة بنسخة «أسباب النزول» للواحدي (OCR)
-                      </Text>
-                      <Text style={[styles.evidenceText, { color: colors.textSecondary }]}>
-                        {wahidiEvidence
-                          ? `${wahidiEvidence.confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات مقترحة: ${formatWahidiPages(wahidiEvidence.pages)}`
-                          : 'لم يُعثر على مقابل نصي مؤكد في نسخة الواحدي الحالية؛ المادة تبقى منسوبة إلى مصدر مجموعة البيانات فقط.'}
-                      </Text>
-                      <Text style={[styles.evidenceNote, { color: colors.textLight }]}>
-                        أرقام الصفحات تعود إلى نسخة النص المستخرجة بالـOCR، وقد تحتاج مراجعة بشرية للتحقق من دقة الاستخراج.
-                      </Text>
-                    </View>
+                    {/* Witness from the other edition — shown only when a documented match exists */}
+                    {wahidiEvidence && (
+                      <View style={[styles.evidenceBox, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
+                        <Text style={[styles.evidenceTitle, { color: colors.primary }]}>
+                          شاهد من «أسباب النزول» للواحدي
+                        </Text>
+                        <Text style={[styles.evidenceText, { color: colors.textSecondary }]}>
+                          {`${wahidiEvidence.confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات: ${formatWahidiPages(wahidiEvidence.pages)}`}
+                        </Text>
+                      </View>
+                    )}
                   </View>
 
                   {/* Go to Surah button */}
@@ -377,6 +408,26 @@ export default function AsbabNuzulScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   scrollContent: { padding: Spacing.lg },
+  filterBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  filterToggle: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+  },
+  filterToggleText: { fontSize: Fonts.sizes.sm, fontWeight: '600' },
+  filterCount: { fontSize: Fonts.sizes.sm, fontWeight: '600' },
+  chipsScroll: { maxHeight: width * 0.42, marginBottom: Spacing.sm },
   introCard: {
     flexDirection: 'row',
     alignItems: 'center',
