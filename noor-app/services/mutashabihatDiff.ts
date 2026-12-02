@@ -92,6 +92,11 @@ function classify(versesTokenNorms: string[][]): MutashabihType {
     return { changedHere, changedRef };
   });
 
+  // Only near-identical verses get a specific subtype; looser phrase-sharers are
+  // honestly labelled "تقارب لفظي" (they share a phrase but differ elsewhere).
+  const tight = changedPer.every((c) => c.changedHere.length + c.changedRef.length <= 3);
+  if (!tight) return 'similar';
+
   const hasEmptyChanged = changedPer.some((c) => c.changedHere.length === 0);
   const hasExtraOnOther = changedPer.some((c) => c.changedHere.length > 0 && c.changedRef.length === 0);
   const hasExtraOnRef = changedPer.some((c) => c.changedRef.length > 0 && c.changedHere.length === 0);
