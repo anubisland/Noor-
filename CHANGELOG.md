@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.28] - 2026-12-02
+
+### Changed
+- **رجوع شاشة المتشابهات**: أُعيدت شاشة المتشابهات إلى ما كانت عليه قبل إعادة البناء في 2.3.27. النسخة الجديدة المستخرجة آليًّا من تطابق العبارات أنتجت قوائم غير لائقة (صيغ ربط متكرّرة تُعرض بلا بيان وجه الشبه)، فرُجِع عنها إلى أن يُعتمد مصدر مصنّف موثوق للمتشيابهات.
+
+
 ## [2.3.27] - 2026-12-02
 
 ### Added
