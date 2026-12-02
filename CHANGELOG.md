@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.3.22] - 2026-12-02
+
+### Fixed
+- **ثبات رقم الإصدار في التطبيق**: كانت شاشة حول/الإعدادات تقرأ من `APP_CONFIG.version` بينما كان `app.json` و`package.json` وقد لا يتزامن رقمها أثناء التحديث. تم تحديث `app.json` و`package.json` و`constants/config.ts` و`versionCode` معًا إلى `2.3.22` / `41` حتى تظهر النسخة الصحيحة في Android APK والويب.
+
 ## [2.3.21] - 2026-12-01
 
 ### Added
