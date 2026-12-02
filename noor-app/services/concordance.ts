@@ -132,3 +132,35 @@ export function searchConcordance(rawQuery: string, limit = 200): WordResult {
 export function concordanceStats(): { distinctWords: number } {
   return { distinctWords: getIndex().size };
 }
+
+// Most-frequent word forms, computed from the SAME index the search uses, so
+// the counts here always agree with `searchConcordance`. The displayed form is
+// the most common surface form seen for that normalized key.
+let topCache: Array<{ word: string; count: number }> | null = null;
+
+function mostFrequentSurface(
+  entries: Array<{ word: string }>
+): string {
+  const counts = new Map<string, number>();
+  let best = entries[0].word;
+  let bestN = 0;
+  for (const e of entries) {
+    const n = (counts.get(e.word) ?? 0) + 1;
+    counts.set(e.word, n);
+    if (n > bestN) { bestN = n; best = e.word; }
+  }
+  return best;
+}
+
+export function topFrequentWords(limit = 60): Array<{ word: string; count: number }> {
+  if (!topCache) {
+    const all: Array<{ word: string; count: number }> = [];
+    for (const entries of getIndex().values()) {
+      if (!entries.length) continue;
+      all.push({ word: mostFrequentSurface(entries), count: entries.length });
+    }
+    all.sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, 'ar'));
+    topCache = all;
+  }
+  return topCache.slice(0, limit);
+}

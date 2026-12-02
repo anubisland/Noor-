@@ -5,7 +5,7 @@ import { useRouter } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
 import { Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlText, stripeBg } from '../constants/theme';
 import SearchBar from '../components/ui/SearchBar';
-import { searchConcordance, concordanceStats, WordOccurrence } from '../services/concordance';
+import { searchConcordance, concordanceStats, topFrequentWords, WordOccurrence } from '../services/concordance';
 import { normalizeArabic, normalizeWithMap, findOriginalRanges } from '../services/arabicSearch';
 
 const toArabicDigits = (n: number): string =>
@@ -17,6 +17,7 @@ export default function ConcordanceScreen() {
   const [query, setQuery] = useState('');
   const [limit, setLimit] = useState(200);
   const [stats] = useState(() => concordanceStats());
+  const top = useMemo(() => topFrequentWords(60), []);
 
   const result = useMemo(() => searchConcordance(query, limit), [query, limit]);
 
@@ -73,13 +74,33 @@ export default function ConcordanceScreen() {
       <SearchBar value={query} onChangeText={setQuery} placeholder="اكتب كلمة للبحث في كل مواضعها..." autoFocus />
 
       {query.trim().length < 2 ? (
-        <View style={styles.emptyState}>
-          <Ionicons name="search-outline" size={64} color={colors.textLight} />
-          <Text style={[styles.emptyTitle, { color: colors.text }]}>فهرس ألفاظ القرآن</Text>
-          <Text style={[styles.emptySubtitle, { color: colors.textSecondary }]}>
-            اكتب كلمة، وسيُعرض كل موضع وردت فيه مع رقم السورة والآية والصفحة
-          </Text>
-        </View>
+        <FlatList
+          data={top}
+          keyExtractor={(it) => it.word}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <View style={styles.topIntro}>
+              <Text style={[styles.topIntroTitle, { color: colors.text }]}>أكثر الألفاظ تكرارًا</Text>
+              <Text style={[styles.topIntroNote, { color: colors.textSecondary }]}>
+                أعلى ٦٠ لفظًا في القرآن بحسب عدد مواضعها، من فهرس التطبيق نفسه (بمنهجية المعجم المفهرس).
+                اختر كلمة لعرض كل مواضعها.
+              </Text>
+            </View>
+          }
+          renderItem={({ item, index }) => (
+            <TouchableOpacity
+              style={[styles.item, { backgroundColor: stripeBg(index, colors), borderColor: colors.borderLight }, Shadows.sm]}
+              onPress={() => setQuery(item.word)}
+              activeOpacity={0.7}
+            >
+              <View style={styles.itemRefRow}>
+                <Text style={[styles.itemRef, { color: colors.textLight }]}>{toArabicDigits(index + 1)}</Text>
+                <Text style={[styles.topWord, { color: colors.text }]}>{item.word}</Text>
+                <Text style={[styles.topCount, { color: colors.primary }]}>({toArabicDigits(item.count)})</Text>
+              </View>
+            </TouchableOpacity>
+          )}
+        />
       ) : (
         <FlatList
           data={result.exact}
@@ -160,6 +181,11 @@ const styles = StyleSheet.create({
   emptyState: { flex: 1, justifyContent: 'center', alignItems: 'center', gap: Spacing.md, paddingHorizontal: Spacing.xxl },
   emptyTitle: { fontSize: Fonts.sizes.xl, fontWeight: '700', textAlign: 'center' },
   emptySubtitle: { fontSize: Fonts.sizes.md, textAlign: 'center', lineHeight: 22 },
+  topIntro: { marginBottom: Spacing.md, paddingHorizontal: Spacing.xs },
+  topIntroTitle: { fontSize: Fonts.sizes.lg, fontWeight: '800', textAlign: rtlText, writingDirection: 'rtl' },
+  topIntroNote: { fontSize: Fonts.sizes.sm, lineHeight: 22, marginTop: 6, textAlign: rtlText, writingDirection: 'rtl' },
+  topWord: { fontSize: Fonts.sizes.lg, fontWeight: '700', textAlign: rtlText, writingDirection: 'rtl', flex: 1 },
+  topCount: { fontSize: Fonts.sizes.sm, fontWeight: '800' },
   listContent: { padding: Spacing.md, paddingBottom: 100 },
   resultCount: { fontSize: Fonts.sizes.sm, fontWeight: '700', marginBottom: Spacing.sm, textAlign: rtlText },
   noExact: { fontSize: Fonts.sizes.md, fontWeight: '700', marginBottom: Spacing.md, textAlign: rtlText, writingDirection: 'rtl' },
