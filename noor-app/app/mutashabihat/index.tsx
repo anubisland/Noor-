@@ -18,7 +18,6 @@ import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stri
 import Header from '../../components/ui/Header';
 import { mutashabihatData, MutashabihatGroup } from '../../data/mutashabihat';
 import { mutashabihatByAyah } from '../../data/mutashabihat-from-waqar';
-import { mutashabihatKaramaniEvidence } from '../../data/mutashabihat-book-evidence';
 import { quranData } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
 import { audioService } from '../../services/audioService';
@@ -28,12 +27,6 @@ const { width } = Dimensions.get('window');
 
 type MainTab = 'comprehensive' | 'thematic';
 type ThematicLevel = 'all' | 'surah' | 'juz' | 'quran';
-type ThematicBookFilter = 'all' | 'witnessed' | 'review';
-
-// A thematic group counts as "witnessed" only when it has a documented Karamani
-// text-evidence entry (see data/mutashabihat-book-evidence.ts). Anything else is a
-// review candidate — it is NOT a witness claim and is never presented as one.
-const hasKaramaniWitness = (id: string): boolean => Boolean(mutashabihatKaramaniEvidence[id]);
 
 const toArabicDigits = (num: number | string): string => {
   const arabicDigits = ['٠', '١', '٢', '٣', '٤', '٥', '٦', '٧', '٨', '٩'];
@@ -87,13 +80,6 @@ const buildHighlightedSegments = (text: string, highlights: string[]) => {
   return segments;
 };
 
-const formatBookPages = (pages: number[]): string => {
-  const unique = Array.from(new Set(pages)).filter((p) => Number.isFinite(p)).sort((a, b) => a - b);
-  if (!unique.length) return '';
-  const shown = unique.slice(0, 12).map(toArabicDigits);
-  return `${shown.join('، ')}${unique.length > 12 ? '…' : ''}`;
-};
-
 const formatSurahName = (name: string): string => {
   if (!name) return '';
   if (name.startsWith('سورة') || name.startsWith('سُورَة')) return name;
@@ -112,7 +98,6 @@ export default function MutashabihatScreen() {
 
   // --- THEMATIC TAB STATE (55 groups) ---
   const [selectedThematicLevel, setSelectedThematicLevel] = useState<ThematicLevel>('all');
-  const [thematicBookFilter, setThematicBookFilter] = useState<ThematicBookFilter>('all');
   const [expandedThematicGroup, setExpandedThematicGroup] = useState<string | null>(null);
 
   // Audio Play helper
@@ -210,24 +195,7 @@ export default function MutashabihatScreen() {
     return mutashabihatData.filter((g) => g.level === selectedThematicLevel);
   }, [selectedThematicLevel]);
 
-  const thematicFilterCounts = useMemo(() => {
-    const witnessed = levelFilteredThematic.filter((g) => hasKaramaniWitness(g.id)).length;
-    return {
-      total: levelFilteredThematic.length,
-      witnessed,
-      review: levelFilteredThematic.length - witnessed,
-    };
-  }, [levelFilteredThematic]);
-
-  const filteredThematicGroups = useMemo(() => {
-    if (thematicBookFilter === 'witnessed') {
-      return levelFilteredThematic.filter((g) => hasKaramaniWitness(g.id));
-    }
-    if (thematicBookFilter === 'review') {
-      return levelFilteredThematic.filter((g) => !hasKaramaniWitness(g.id));
-    }
-    return levelFilteredThematic;
-  }, [levelFilteredThematic, thematicBookFilter]);
+  const filteredThematicGroups = levelFilteredThematic;
 
   const renderHighlightedThematicText = (text: string, highlights: string[]) => {
     const parts = buildHighlightedSegments(text, highlights);
@@ -258,7 +226,6 @@ export default function MutashabihatScreen() {
       <Header
         title="المتشابهات القرآنية"
         subtitle="الفهرس الشامل للمواضع • المجموعات الموضوعية"
-        source="التعداد الشامل من Waqar144/Quran_Mutashabihat_Data، والمجموعات الموضوعية تُعرض بنص المصحف الرسمي مع شواهد مقارنة من الكرماني"
         showBack
       />
 
@@ -477,37 +444,7 @@ export default function MutashabihatScreen() {
             ))}
           </View>
 
-          {/* Book-witness filter (all / documented / review backlog) */}
-          <View style={styles.bookFilterRow}>
-            {([
-              { key: 'all', label: `الكل (${toArabicDigits(thematicFilterCounts.total)})`, icon: 'albums-outline' },
-              { key: 'witnessed', label: `الموثَّق (${toArabicDigits(thematicFilterCounts.witnessed)})`, icon: 'checkmark-circle' },
-              { key: 'review', label: `للمراجعة (${toArabicDigits(thematicFilterCounts.review)})`, icon: 'clipboard-outline' },
-            ] as const).map((f) => {
-              const active = thematicBookFilter === f.key;
-              return (
-                <TouchableOpacity
-                  key={f.key}
-                  onPress={() => setThematicBookFilter(f.key)}
-                  style={[
-                    styles.bookFilterChip,
-                    { borderColor: active ? colors.primary : colors.border },
-                    active && { backgroundColor: colors.primary },
-                  ]}
-                >
-                  <Ionicons name={f.icon} size={15} color={active ? '#FFF' : colors.textSecondary} />
-                  <Text style={[styles.bookFilterChipText, { color: active ? '#FFF' : colors.textSecondary }]}>
-                    {f.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-          {thematicBookFilter === 'review' && thematicFilterCounts.review > 0 && (
-            <Text style={[styles.bookFilterHint, { color: colors.textSecondary }]}>
-              هذه المجموعات لا يوجد لها بعدُ شاهدٌ موثَّق من «البرهان» للكرماني؛ معروضة للمراجعة مقابل الكتاب، ولا تُعدُّ شواهد.
-            </Text>
-          )}
+          {/* Book-witness filter is intentionally not shown to users (provenance lives in Settings → Sources) */}
 
           {/* Groups List */}
           <FlatList
@@ -519,11 +456,7 @@ export default function MutashabihatScreen() {
               <View style={styles.emptyContainer}>
                 <Ionicons name="search-outline" size={44} color={colors.textLight} />
                 <Text style={[styles.emptyText, { color: colors.textSecondary }]}>
-                  {thematicBookFilter === 'witnessed'
-                    ? 'لا توجد مجموعات موثَّقة من الكرماني بهذا المستوى'
-                    : thematicBookFilter === 'review'
-                    ? 'كل مجموعات هذا المستوى لها شاهد موثَّق من الكرماني'
-                    : 'لا توجد مجموعات بهذا المستوى'}
+                  لا توجد مجموعات بهذا المستوى
                 </Text>
               </View>
             }
@@ -597,20 +530,9 @@ export default function MutashabihatScreen() {
                         </View>
                       </View>
 
-                       {/* Book witness — shown only when a documented match exists */}
-                       {mutashabihatKaramaniEvidence[item.id] && (
-                         <View style={[styles.thematicSourceCard, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
-                           <Ionicons name="library-outline" size={20} color={colors.secondary} />
-                           <View style={styles.thematicTipBody}>
-                             <Text style={[styles.thematicSourceTitle, { color: colors.secondary }]}>شاهد من «البرهان» للكرماني</Text>
-                             <Text style={[styles.thematicSourceText, { color: colors.textSecondary }]}>
-                               {`${mutashabihatKaramaniEvidence[item.id].confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات: ${formatBookPages(mutashabihatKaramaniEvidence[item.id].pages)}`}
-                             </Text>
-                           </View>
-                         </View>
-                       )}
-                    </View>
-                  )}
+                       {/* Book witness / provenance lives only in Settings → Sources */}
+                     </View>
+                   )}
                 </TouchableOpacity>
               );
             }}

@@ -6,7 +6,6 @@ import { useTheme } from '../../context/ThemeContext';
 import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import Header from '../../components/ui/Header';
 import { asbabData } from '../../data/asbab-nuzul';
-import { asbabWahidiEvidence } from '../../data/asbab-book-evidence';
 import { surahsMetadata } from '../../data/metadata';
 import { quranData } from '../../data/quran';
 import { audioService } from '../../services/audioService';
@@ -27,13 +26,6 @@ const toArabicDigits = (value: number | string): string => {
   return String(value).replace(/[0-9]/g, (d) => arabicDigits[parseInt(d, 10)]);
 };
 
-const formatWahidiPages = (pages: number[]): string => {
-  const unique = Array.from(new Set(pages)).filter((p) => Number.isFinite(p)).sort((a, b) => a - b);
-  if (!unique.length) return '';
-  const shown = unique.slice(0, 12).map(toArabicDigits);
-  return `${shown.join('، ')}${unique.length > 12 ? '…' : ''}`;
-};
-
 function stripTashkeel(text: string): string {
   return text
     .replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E4\u06E7\u06E8\u06EA-\u06ED]/g, '')
@@ -52,18 +44,8 @@ export default function AsbabNuzulScreen() {
   const [expandedId, setExpandedId] = useState<number | null>(null);
   const [showSurahPicker, setShowSurahPicker] = useState(false);
   const [surahSearch, setSurahSearch] = useState('');
-  const [bookBackedOnly, setBookBackedOnly] = useState(false);
 
-  // Indices in asbabData that have a Wahidi text-evidence entry (see data/asbab-book-evidence.ts).
-  const bookBackedIndices = useMemo(() => {
-    const ids = new Set<number>();
-    asbabData.forEach((_, i) => { if (asbabWahidiEvidence[i]) ids.add(i); });
-    return ids;
-  }, []);
-
-  const entries = asbabData.filter((e, i) =>
-    (surahId === 0 || e.surahId === surahId) && (!bookBackedOnly || bookBackedIndices.has(i))
-  );
+  const entries = asbabData.filter((e) => surahId === 0 || e.surahId === surahId);
 
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
 
@@ -96,7 +78,6 @@ export default function AsbabNuzulScreen() {
       <Header
         title={surahMeta ? surahMeta.name : 'أسباب النزول'}
         subtitle={surahMeta ? 'أسباب النزول' : undefined}
-        source="مجموعة بيانات منسوبة إلى صحيح أسباب النزول لإبراهيم محمد العلي — مع شواهد مقارنة من نسخة الواحدي، دون تزكية للأسانيد"
         showBack
         onBackPress={viewSurahId > 0 ? () => setViewSurahId(0) : undefined}
         rightIcon="list-outline"
@@ -145,28 +126,7 @@ export default function AsbabNuzulScreen() {
         </View>
       )}
 
-      {/* Book-backed (Wahidi) filter */}
-      <View style={[styles.filterBar, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}>
-        <TouchableOpacity
-          onPress={() => setBookBackedOnly((v) => !v)}
-          style={[styles.filterToggle, {
-            backgroundColor: bookBackedOnly ? colors.primary : colors.surfaceVariant,
-            borderColor: bookBackedOnly ? colors.primary : colors.border
-          }]}
-        >
-          <Ionicons
-            name={bookBackedOnly ? 'checkmark-circle' : 'book-outline'}
-            size={16}
-            color={bookBackedOnly ? '#FFF' : colors.textSecondary}
-          />
-          <Text style={[styles.filterToggleText, { color: bookBackedOnly ? '#FFF' : colors.textSecondary }]}>
-            الموثَّق من كتاب الواحدي فقط
-          </Text>
-        </TouchableOpacity>
-        <Text style={[styles.filterCount, { color: colors.textSecondary }]}>
-          {toArabicDigits(entries.length)} / {toArabicDigits(bookBackedOnly ? bookBackedIndices.size : asbabData.length)}
-        </Text>
-      </View>
+      {/* Book-backed filter and provenance are kept in Settings → Sources documentation, not in the user UI */}
 
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
 
@@ -211,8 +171,6 @@ export default function AsbabNuzulScreen() {
 
         {entries.map((entry, index) => {
           const isExpanded = expandedId === index;
-          const originalIndex = asbabData.indexOf(entry);
-          const wahidiEvidence = asbabWahidiEvidence[originalIndex];
           const entrySurah = surahsMetadata.find((s) => s.id === entry.surahId);
           const ayahStart = entry.ayahs[0];
           const ayahEnd = entry.ayahs[entry.ayahs.length - 1];
@@ -295,28 +253,7 @@ export default function AsbabNuzulScreen() {
                     </View>
                   )}
 
-                  {/* Source attribution */}
-                  <View style={[styles.contextCard, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}>
-                    <View style={styles.contextHeader}>
-                      <Ionicons name="book" size={18} color={colors.primary} />
-                      <Text style={[styles.contextTitle, { color: colors.primary }]}>المصدر</Text>
-                    </View>
-                    <Text style={[styles.contextText, { color: colors.text }]}>
-                      نُسبة المادة: مجموعة بيانات منسوبة إلى «صحيح أسباب النزول» — إبراهيم محمد العلي.
-                      التطبيق يتحقق من مراجع الآيات داخل المصحف، ولا يحكم بصحة أو ضعف إسناد كل رواية.
-                    </Text>
-                    {/* Witness from the other edition — shown only when a documented match exists */}
-                    {wahidiEvidence && (
-                      <View style={[styles.evidenceBox, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
-                        <Text style={[styles.evidenceTitle, { color: colors.primary }]}>
-                          شاهد من «أسباب النزول» للواحدي
-                        </Text>
-                        <Text style={[styles.evidenceText, { color: colors.textSecondary }]}>
-                          {`${wahidiEvidence.confidence === 'high' ? 'شاهد نصي مرتفع' : 'شاهد نصي متوسط'} — صفحات: ${formatWahidiPages(wahidiEvidence.pages)}`}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+                  {/* Provenance (نسبة المادة/الشاهد/الصفحات/الأحكام الإسنادية) lives only in Settings → Sources */}
 
                   {/* Go to Surah button */}
                   <TouchableOpacity
