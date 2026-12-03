@@ -1,29 +1,25 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, FlatList } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, FlatList } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
-import { Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText } from '../../constants/theme';
+import { Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import Header from '../../components/ui/Header';
 import AyahGroupCard from '../../components/asbab/AyahGroupCard';
 import SurahPickerModal from '../../components/asbab/SurahPickerModal';
 import { surahsMetadata } from '../../data/metadata';
-import { ASBAB_BOOKS, SURAHS_WITH_ASBAB, TOTAL_ASBAB_GROUPS, getAsbabCount, getAsbabGroups } from '../../services/asbabBooks';
+import { placesLabel, SURAHS_WITH_ASBAB, TOTAL_ASBAB_GROUPS, getAsbabCount, getAsbabGroups } from '../../services/asbabBooks';
 
 const toArabicDigits = (value: number | string) =>
   String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
-const SOURCE_NOTICE =
-  'النصوص منقولة بنصّها من كتابَي «أسباب النزول» للواحدي و«لباب النقول» للسيوطي. ' +
-  'وتضمّ هذه الكتب الصحيح والضعيف من الروايات، وقد يذكر السيوطي درجة الإسناد في موضعه؛ ' +
-  'والمرجع في الحكم على الأسانيد أهل العلم.';
 
 export default function AsbabNuzulScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const [viewSurahId, setViewSurahId] = useState(0);
   const surahId = viewSurahId > 0 ? viewSurahId : parseInt(id || '0', 10);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const { colors, isDark } = useTheme();
+  const { colors } = useTheme();
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
 
   const selectSurah = (sId: number) => {
@@ -35,7 +31,7 @@ export default function AsbabNuzulScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title={surahMeta ? surahMeta.name : 'أسباب النزول'}
-        subtitle={surahMeta ? 'أسباب النزول' : 'من كتب أهل العلم المعتمدة'}
+        subtitle={surahMeta ? 'أسباب النزول' : 'اختر السورة'}
         showBack
         onBackPress={viewSurahId > 0 ? () => setViewSurahId(0) : undefined}
         rightIcon="list-outline"
@@ -56,7 +52,7 @@ export default function AsbabNuzulScreen() {
                 <Text style={[styles.surahName, { color: colors.text }]}>{surahMeta.name}</Text>
                 <Text style={[styles.surahMeta, { color: colors.textSecondary }]}>
                   {surahMeta.revelationType === 'meccan' ? 'مكية' : 'مدنية'} • {toArabicDigits(surahMeta.versesCount)} آية •{' '}
-                  {toArabicDigits(getAsbabCount(surahId))} موضعًا
+                  {placesLabel(getAsbabCount(surahId))}
                 </Text>
               </View>
               <TouchableOpacity
@@ -78,45 +74,36 @@ export default function AsbabNuzulScreen() {
           }
         />
       ) : (
-        <ScrollView contentContainerStyle={styles.listContent} showsVerticalScrollIndicator={false}>
-          <View style={[styles.notice, { backgroundColor: colors.primaryLight, borderColor: colors.primary + '40' }]}>
-            <Ionicons name="shield-checkmark-outline" size={22} color={colors.primary} />
-            <Text style={[styles.noticeText, { color: colors.text }]}>{SOURCE_NOTICE}</Text>
-          </View>
-
-          <View style={styles.booksRow}>
-            {Object.values(ASBAB_BOOKS).map((book) => (
-              <View key={book.id} style={[styles.bookCard, { backgroundColor: colors.surface, borderColor: (isDark ? book.accent.dark : book.accent.light) + '55' }]}>
-                <View style={[styles.bookDot, { backgroundColor: isDark ? book.accent.dark : book.accent.light }]} />
-                <Text style={[styles.bookTitle, { color: colors.text }]}>{book.title}</Text>
-                <Text style={[styles.bookAuthor, { color: colors.textSecondary }]}>
-                  {book.author} (ت {book.died})
-                </Text>
-              </View>
-            ))}
-          </View>
-
-          <Text style={[styles.sectionTitle, { color: colors.text }]}>
-            السور ({toArabicDigits(SURAHS_WITH_ASBAB.length)}) • {toArabicDigits(TOTAL_ASBAB_GROUPS)} موضعًا
-          </Text>
-          <View style={styles.chips}>
-            {SURAHS_WITH_ASBAB.map((sId) => {
-              const meta = surahsMetadata.find((s) => s.id === sId);
-              return (
-                <TouchableOpacity
-                  key={sId}
-                  style={[styles.chip, { backgroundColor: colors.surface, borderColor: colors.borderLight }]}
-                  onPress={() => selectSurah(sId)}
-                >
-                  <Text style={[styles.chipText, { color: colors.text }]}>{meta?.name ?? sId}</Text>
-                  <View style={[styles.chipBadge, { backgroundColor: colors.secondaryLight }]}>
-                    <Text style={[styles.chipBadgeText, { color: colors.secondary }]}>{toArabicDigits(getAsbabCount(sId))}</Text>
-                  </View>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-        </ScrollView>
+        <FlatList
+          data={SURAHS_WITH_ASBAB}
+          keyExtractor={(sId) => String(sId)}
+          contentContainerStyle={styles.listContent}
+          ListHeaderComponent={
+            <Text style={[styles.sectionTitle, { color: colors.text }]}>
+              السور ({toArabicDigits(SURAHS_WITH_ASBAB.length)}) • {placesLabel(TOTAL_ASBAB_GROUPS)}
+            </Text>
+          }
+          renderItem={({ item: sId, index }) => {
+            const meta = surahsMetadata.find((s) => s.id === sId);
+            return (
+              <TouchableOpacity
+                style={[styles.row, { backgroundColor: stripeBg(index, colors), borderColor: colors.borderLight }]}
+                onPress={() => selectSurah(sId)}
+              >
+                <View style={[styles.rowNumber, { backgroundColor: colors.primaryLight }]}>
+                  <Text style={[styles.rowNumberText, { color: colors.primary }]}>{toArabicDigits(sId)}</Text>
+                </View>
+                <View style={styles.rowInfo}>
+                  <Text style={[styles.rowName, { color: colors.text }]}>{meta?.name ?? sId}</Text>
+                  <Text style={[styles.rowMeta, { color: colors.textSecondary }]}>
+                    {meta?.revelationType === 'meccan' ? 'مكية' : 'مدنية'} • {placesLabel(getAsbabCount(sId))}
+                  </Text>
+                </View>
+                <Ionicons name="chevron-back" size={20} color={colors.textLight} />
+              </TouchableOpacity>
+            );
+          }}
+        />
       )}
 
       <SurahPickerModal visible={pickerOpen} onClose={() => setPickerOpen(false)} onSelect={selectSurah} />
@@ -127,34 +114,22 @@ export default function AsbabNuzulScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   listContent: { padding: Spacing.md, paddingBottom: 60 },
-  notice: {
-    flexDirection: rtlRow,
-    gap: Spacing.sm,
-    padding: Spacing.md,
-    borderRadius: BorderRadius.lg,
-    borderWidth: 1,
-    marginBottom: Spacing.md,
-  },
-  noticeText: { flex: 1, fontSize: Fonts.sizes.sm, lineHeight: 24, fontWeight: '600', textAlign: rtlText, writingDirection: 'rtl' },
-  booksRow: { flexDirection: rtlRow, gap: Spacing.sm, marginBottom: Spacing.lg },
-  bookCard: { flex: 1, padding: Spacing.md, borderRadius: BorderRadius.lg, borderWidth: 1.5, alignItems: rtlAlign, gap: 4 },
-  bookDot: { width: 10, height: 10, borderRadius: 5 },
-  bookTitle: { fontSize: Fonts.sizes.sm, fontWeight: '800', textAlign: rtlText },
-  bookAuthor: { fontSize: Fonts.sizes.xs, fontWeight: '600', textAlign: rtlText },
-  sectionTitle: { fontSize: Fonts.sizes.md, fontWeight: '800', marginBottom: Spacing.sm, textAlign: rtlText },
-  chips: { flexDirection: rtlRow, flexWrap: 'wrap', gap: Spacing.sm },
-  chip: {
+  row: {
     flexDirection: rtlRow,
     alignItems: 'center',
-    gap: 6,
-    paddingVertical: 7,
+    gap: Spacing.md,
     paddingHorizontal: Spacing.md,
-    borderRadius: BorderRadius.full,
+    paddingVertical: Spacing.md,
+    borderRadius: BorderRadius.md,
     borderWidth: 1,
+    marginBottom: 6,
   },
-  chipText: { fontSize: Fonts.sizes.sm, fontWeight: '700' },
-  chipBadge: { minWidth: 22, paddingHorizontal: 6, borderRadius: 11, alignItems: 'center' },
-  chipBadgeText: { fontSize: Fonts.sizes.xs, fontWeight: '800' },
+  rowNumber: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  rowNumberText: { fontSize: Fonts.sizes.sm, fontWeight: '800' },
+  rowInfo: { flex: 1, alignItems: rtlAlign },
+  rowName: { fontSize: Fonts.sizes.md, fontWeight: '800', textAlign: rtlText },
+  rowMeta: { fontSize: Fonts.sizes.xs, fontWeight: '600', textAlign: rtlText },
+  sectionTitle: { fontSize: Fonts.sizes.md, fontWeight: '800', marginBottom: Spacing.sm, textAlign: rtlText },
   surahCard: {
     flexDirection: rtlRow,
     alignItems: 'center',

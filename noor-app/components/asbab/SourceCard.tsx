@@ -30,16 +30,13 @@ export default function SourceCard({ source }: SourceCardProps) {
     <View style={[styles.card, { backgroundColor: tint, borderColor: accent + '33' }]}>
       <View style={[styles.accentBar, { backgroundColor: accent }]} />
       <View style={styles.inner}>
+        {/* Each passage names its author; full bibliographic details live in Settings → مصادر وتوثيق الأقسام. */}
         <View style={styles.titleRow}>
           <View style={[styles.bookIcon, { backgroundColor: accent + '22' }]}>
             <Ionicons name="library-outline" size={15} color={accent} />
           </View>
-          <Text style={[styles.bookTitle, { color: accent }]}>
-            {book.title} — {book.author}
-          </Text>
-          <Text style={[styles.died, { color: colors.textSecondary }]}>ت {book.died}</Text>
+          <Text style={[styles.bookTitle, { color: accent }]}>قال الإمام {book.author}</Text>
         </View>
-
         {hasHeading && <Text style={[styles.heading, { color: colors.text }]}>{first}</Text>}
         <Text style={[styles.body, { color: colors.text }]}>{shown}</Text>
 
@@ -49,10 +46,6 @@ export default function SourceCard({ source }: SourceCardProps) {
             <Ionicons name={expanded ? 'chevron-up' : 'chevron-down'} size={14} color={accent} />
           </TouchableOpacity>
         )}
-
-        <Text style={[styles.citation, { color: colors.textSecondary }]}>
-          نقلاً بنصّه عن «{book.title}» للإمام {book.author}
-        </Text>
       </View>
     </View>
   );
@@ -71,10 +64,8 @@ const styles = StyleSheet.create({
   titleRow: { flexDirection: rtlRow, alignItems: 'center', gap: 6 },
   bookIcon: { width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
   bookTitle: { flex: 1, fontSize: Fonts.sizes.sm, fontWeight: '800', textAlign: rtlText },
-  died: { fontSize: Fonts.sizes.xs, fontWeight: '600' },
   heading: { fontSize: Fonts.sizes.sm, fontWeight: '800', lineHeight: 26, textAlign: rtlText, writingDirection: 'rtl' },
   body: { fontSize: Fonts.sizes.md, lineHeight: 30, textAlign: rtlText, writingDirection: 'rtl' },
   moreBtn: { flexDirection: rtlRow, alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
   moreText: { fontSize: Fonts.sizes.sm, fontWeight: '800' },
-  citation: { fontSize: Fonts.sizes.xs, fontWeight: '600', marginTop: 2, textAlign: rtlText },
 });

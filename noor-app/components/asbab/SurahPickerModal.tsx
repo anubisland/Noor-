@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import { surahsMetadata } from '../../data/metadata';
-import { getAsbabCount } from '../../services/asbabBooks';
+import { getAsbabCount, placesLabel } from '../../services/asbabBooks';
 
 const stripTashkeel = (text: string) =>
   text.replace(/[ؐ-ًؚ-ٰٟۖ-ۭ]/g, '').replace(/ٱ/g, 'ا').trim();
@@ -66,7 +66,7 @@ export default function SurahPickerModal({ visible, onClose, onSelect }: SurahPi
                   <View style={styles.info}>
                     <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
                     <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                      {count > 0 ? `${count} موضعًا في كتب أسباب النزول` : 'لا يوجد فيها سبب نزول في الكتابين'}
+                      {count > 0 ? `${placesLabel(count)} في كتب أسباب النزول` : 'لا يوجد فيها سبب نزول في الكتابين'}
                     </Text>
                   </View>
                   <Ionicons name="chevron-back" size={20} color={colors.textLight} />

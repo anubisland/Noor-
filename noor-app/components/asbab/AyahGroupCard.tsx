@@ -41,7 +41,7 @@ export default function AyahGroupCard({ surahId, group }: AyahGroupCardProps) {
           <Text style={[styles.ayahBadgeText, { color: colors.primary }]}>{ayahLabel(group.ayahs)}</Text>
         </View>
         <Text style={[styles.sourceCount, { color: colors.textSecondary }]}>
-          {group.sources.length === 1 ? 'مصدر واحد' : `${toArabicDigits(group.sources.length)} مصادر`}
+          {group.sources.length === 1 ? 'نص واحد' : group.sources.length === 2 ? 'نصّان' : `${toArabicDigits(group.sources.length)} نصوص`}
         </Text>
       </View>
 
