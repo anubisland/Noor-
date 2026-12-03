@@ -26,10 +26,15 @@ export function useAyahAudio() {
     if (!globalAyahId) return;
     if (playingId === globalAyahId) {
       await audioService.stop();
-      setPlayingId(null);
+      if (mounted.current) setPlayingId(null);
     } else {
       await audioService.playAyah(globalAyahId);
-      setPlayingId(globalAyahId);
+      if (mounted.current) {
+        setPlayingId(globalAyahId);
+      } else {
+        // screen unmounted mid-load: stop the orphaned audio
+        await audioService.stop();
+      }
     }
   }, [playingId]);
 
