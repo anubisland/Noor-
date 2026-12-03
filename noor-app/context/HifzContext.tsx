@@ -35,6 +35,20 @@ const HifzContext = createContext<HifzContextType>({} as HifzContextType);
 
 const SPACED_INTERVALS = [1, 3, 7, 14, 30]; // days for each level
 
+/** Consecutive practice days: same calendar day keeps the count, the next day adds one,
+ *  a gap (or the first practice ever) starts again at 1. Uses the device's local dates. */
+function nextStreak(current: number, lastPractice: number, now: number): number {
+  if (!lastPractice) return 1;
+  const day = (t: number) => {
+    const d = new Date(t);
+    return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
+  };
+  const gap = day(now) - day(lastPractice);
+  if (gap === 0) return Math.max(current, 1);
+  if (gap === 1) return current + 1;
+  return 1;
+}
+
 export function HifzProvider({ children }: { children: React.ReactNode }) {
   const [records, setRecords] = useState<HifzRecord[]>([]);
   const [stats, setStats] = useState<HifzStats>({
@@ -131,11 +145,12 @@ export function HifzProvider({ children }: { children: React.ReactNode }) {
   const updateStats = (currentRecords: HifzRecord[]) => {
     const uniqueSurahs = new Set(currentRecords.map((r) => r.surahId));
     const totalVerses = currentRecords.reduce((sum, r) => sum + (r.ayahEnd - r.ayahStart + 1), 0);
+    const now = Date.now();
     const newStats: HifzStats = {
       totalVerses,
       totalSurahs: uniqueSurahs.size,
-      streakDays: stats.streakDays,
-      lastPractice: Date.now(),
+      streakDays: nextStreak(stats.streakDays, stats.lastPractice, now),
+      lastPractice: now,
       averageAccuracy: currentRecords.length > 0
         ? currentRecords.reduce((sum, r) => sum + (r.level / 5) * 100, 0) / currentRecords.length
         : 100,

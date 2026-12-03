@@ -415,7 +415,10 @@ export default function HomeScreen() {
           </View>
           <View style={[styles.statDivider, { backgroundColor: colors.border }]} />
           <View style={styles.statItem}>
-            <Text style={[styles.statNumber, { color: colors.info }]}>{Math.round(stats.averageAccuracy)}%</Text>
+            {/* No practice yet → no accuracy to show (the stored default is 100, which misled readers). */}
+            <Text style={[styles.statNumber, { color: colors.info }]}>
+              {stats.totalVerses > 0 ? `${Math.round(stats.averageAccuracy)}%` : '—'}
+            </Text>
             <Text style={styles.statLabel}>نسبة الدقة</Text>
           </View>
         </View>

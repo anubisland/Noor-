@@ -39,7 +39,7 @@ export const getPageItemDimensions = () => {
   return { pageWidth, pageHeight, itemHeight };
 };
 
-export default function MushafPageView({
+function MushafPageView({
   pageNumber,
   ayahs,
   selectedAyahId,
@@ -419,3 +419,6 @@ const styles = StyleSheet.create({
     fontFamily: Fonts.arabic.bold,
   },
 });
+
+// Memoised: the reader re-renders on every page change; unchanged pages skip the work.
+export default React.memo(MushafPageView);

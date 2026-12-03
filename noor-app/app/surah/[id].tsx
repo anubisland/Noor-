@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, Dimensions } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, Dimensions, Platform } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -125,7 +125,7 @@ export default function SurahScreen() {
     const maxW = win.width > 600 ? Math.min(win.width - 24, 680) : win.width - 12;
     if (mushafAreaHeight && mushafAreaHeight > 240) {
       // Reserve inside each item for the footer (~34) + vertical margins (~16).
-      let pageHeight = Math.max(320, mushafAreaHeight - 50);
+      let pageHeight = Math.max(200, mushafAreaHeight - 50); // short screens: shrink, never overflow
       let pageWidth = Math.round(pageHeight * PAGE_ASPECT_RATIO);
       if (pageWidth > maxW) {
         pageWidth = maxW;
@@ -143,16 +143,18 @@ export default function SurahScreen() {
 
   const currentVisibleAyahRef = useRef<number>(1);
   const currentVisiblePageRef = useRef<number>(startPage);
-  // Target page to land on in the paper mushaf (kept distinct from the actual
-  // visible page so manual scrolling never fights programmatic anchoring).
-  const [anchorPage, setAnchorPage] = useState<number>(startPage);
-  const anchorSurahRef = useRef<number | null>(null);
+  // A request to move the paper mushaf to a page (opening a surah, a favourite, a
+  // search result). `seq` makes a repeated request for the same page still move the
+  // reader. Scrolling by hand never writes here, so a layout change can never pull the
+  // reader back to an old target page.
+  const [anchor, setAnchor] = useState<{ page: number; seq: number }>({ page: startPage, seq: 0 });
+  const itemHeightRef = useRef(0);
 
   const goToPaperPage = useCallback((page: number) => {
     if (!Number.isFinite(page)) return;
     currentVisiblePageRef.current = page;
     setCurrentVisiblePage(page);
-    setAnchorPage(page);
+    setAnchor((prev) => ({ page, seq: prev.seq + 1 }));
   }, []);
 
   // Header surah for the paper mushaf. Shared pages (e.g. 235 = end of Hud +
@@ -227,7 +229,6 @@ export default function SurahScreen() {
     if (page) {
       currentVisiblePageRef.current = page;
       setCurrentVisiblePage(page);
-      setAnchorPage(page);
     }
   }, [PAGE_ITEM_HEIGHT, surahPages]);
 
@@ -337,47 +338,68 @@ export default function SurahScreen() {
   // currentVisiblePage (actual scroll position) to avoid feedback loops, and the
   // surah-start anchor only applies when the surah actually changes (so toggling
   // list<->mushaf stays on the current ayah's page).
+  // Route parameters are applied ONCE per opening (they stay in the URL afterwards);
+  // re-applying them on a mode switch used to send the reader back to the favourite.
+  const appliedOpeningRef = useRef<string | null>(null);
   useEffect(() => {
+    const opening = `${surahId}|${initialAyah ?? ''}|${initialPage ?? ''}`;
+    if (appliedOpeningRef.current === opening) return;
+    appliedOpeningRef.current = opening;
     if (initialAyah) {
       const num = parseInt(initialAyah, 10);
       const a = surahAyahs.find((x) => x.ayahNumber === num);
       if (a) {
-        anchorSurahRef.current = surahId;
         goToPaperPage(a.page);
-        if (viewMode === 'mushaf') setStopAyahByPage((prev) => ({ ...prev, [a.page]: `${surahId}:${num}` }));
+        if (initialMode === 'mushaf') setStopAyahByPage((prev) => ({ ...prev, [a.page]: `${surahId}:${num}` }));
+        return;
       }
-      return;
     }
     if (initialPage) {
-      anchorSurahRef.current = surahId;
       goToPaperPage(parseInt(initialPage, 10));
       return;
     }
-    if (anchorSurahRef.current !== surahId) {
-      anchorSurahRef.current = surahId;
-      goToPaperPage(startPage);
-    }
-  }, [initialAyah, initialPage, surahId, surahAyahs, startPage, viewMode, goToPaperPage]);
+    goToPaperPage(startPage);
+  }, [initialAyah, initialPage, initialMode, surahId, surahAyahs, startPage, goToPaperPage]);
 
   // Scroll the mushaf to the anchor page. Uses a RAW offset (not scrollToIndex,
   // which can fail for far indices) and waits until the page height has been
   // measured (mushafAreaHeight), so opening/switching a surah always lands on
   // its page. Re-issued on a frame + a short delay to beat layout timing.
-  useEffect(() => {
-    if (viewMode !== 'mushaf') return;
-    if (mushafAreaHeight == null) return; // wait for the real page height
-    const offset = Math.max(0, anchorPage - 1) * PAGE_ITEM_HEIGHT;
+  itemHeightRef.current = PAGE_ITEM_HEIGHT;
+  // Cancels the pending re-issue of a programmatic scroll; called when the reader starts a
+  // swipe, so a quick swipe right after opening a favourite is never pulled back.
+  const cancelPendingScrollRef = useRef<() => void>(() => {});
+  const scrollMushafTo = useCallback((page: number) => {
+    const offset = Math.max(0, page - 1) * itemHeightRef.current;
     const raf = requestAnimationFrame(() => {
       mushafFlatListRef.current?.scrollToOffset({ offset, animated: false });
     });
     const t = setTimeout(() => {
       mushafFlatListRef.current?.scrollToOffset({ offset, animated: false });
     }, 160);
-    return () => {
+    const cancel = () => {
       cancelAnimationFrame(raf);
       clearTimeout(t);
     };
-  }, [viewMode, anchorPage, PAGE_ITEM_HEIGHT, mushafAreaHeight]);
+    cancelPendingScrollRef.current = cancel;
+    return cancel;
+  }, []);
+
+  const measured = mushafAreaHeight != null;
+  // A navigation request (open surah / favourite / search / jump): go to its page.
+  useEffect(() => {
+    if (viewMode !== 'mushaf' || !measured) return; // wait for the real page height
+    return scrollMushafTo(anchor.page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anchor, measured]);
+
+  // Entering the paper view, or the page size changing (rotation, font scale): keep the
+  // page the reader is ON — never jump back to an earlier navigation target.
+  useEffect(() => {
+    if (viewMode !== 'mushaf' || !measured) return;
+    return scrollMushafTo(currentVisiblePageRef.current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewMode, PAGE_ITEM_HEIGHT]);
 
   useEffect(() => { repeatRef.current = repeatCount; }, [repeatCount]);
 
@@ -492,22 +514,14 @@ export default function SurahScreen() {
   // surah, navigate there in mushaf mode and land on that page.
   const jumpToPage = useCallback((targetSurahId: number, page: number, ayahNumber: number) => {
     if (targetSurahId === surahId) {
-      goToPaperPage(page);
-      const idx = surahPages.indexOf(page);
-      if (idx >= 0 && mushafFlatListRef.current) {
-        try {
-          mushafFlatListRef.current.scrollToIndex({ index: idx, animated: true, viewPosition: 0 });
-        } catch {
-          mushafFlatListRef.current.scrollToOffset({ offset: idx * PAGE_ITEM_HEIGHT, animated: true });
-        }
-      }
+      goToPaperPage(page); // the anchor effect does the one scroll
     } else {
       router.replace({
         pathname: `/surah/${targetSurahId}`,
         params: { initialMode: 'mushaf', initialPage: String(page), initialAyah: String(ayahNumber) },
       });
     }
-  }, [surahId, surahPages, PAGE_ITEM_HEIGHT, router, goToPaperPage]);
+  }, [surahId, router, goToPaperPage]);
 
   // Mark an ayah as the reader's stop position on a paper page.
   const handleSetStop = useCallback((ayah: Ayah) => {
@@ -526,24 +540,59 @@ export default function SurahScreen() {
     });
   }, [router]);
 
+  // Stable page renderer so a page change (header update) does not re-render every page.
+  const playAyahRef = useRef<(n: number) => void>(() => {});
+  playAyahRef.current = (n: number) => handlePlayAyah(n);
+  const onSelectMushafAyah = useCallback((ayah: Ayah) => playAyahRef.current(ayah.ayahNumber), []);
+  const selectedMushafAyahId = currentPlayingAyah > 0
+    ? surahAyahs.find((a) => a.ayahNumber === currentPlayingAyah)?.id
+    : undefined;
+  const renderMushafPage = useCallback(({ item: pageNum }: { item: number }) => (
+    <TouchableOpacity
+      activeOpacity={1}
+      // Exactly one viewport per page: the item's real height must equal getItemLayout's
+      // length, or small differences add up page after page and the next page peeks in.
+      style={[styles.mushafPageTouch, { height: PAGE_ITEM_HEIGHT }]}
+      onPress={() => setMushafPickerPage(pageNum)}
+    >
+      <MushafPageView
+        pageNumber={pageNum}
+        ayahs={getAyahsByPage(pageNum)}
+        selectedAyahId={selectedMushafAyahId}
+        onSelectAyah={onSelectMushafAyah}
+        fontSize={fontSize}
+        dims={mushafDims}
+      />
+    </TouchableOpacity>
+  ), [PAGE_ITEM_HEIGHT, selectedMushafAyahId, onSelectMushafAyah, fontSize, mushafDims]);
+
+  // Jump the ayah list to a row once it is visible (see onScrollToIndexFailed for far rows).
+  const pendingListIndexRef = useRef<number | null>(null);
+  const listScrollAttemptRef = useRef(0);
+  useEffect(() => {
+    if (viewMode !== 'list' || pendingListIndexRef.current == null) return;
+    const index = pendingListIndexRef.current;
+    pendingListIndexRef.current = null;
+    listScrollAttemptRef.current = 0;
+    const raf = requestAnimationFrame(() => {
+      try {
+        flatListRef.current?.scrollToIndex({ index, animated: false, viewPosition: 0 });
+      } catch {
+        // reported through onScrollToIndexFailed
+      }
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [viewMode]);
+
   const handleToggleViewMode = () => {
     if (viewMode === 'list') {
       // Transition from List (آية آية) to Mushaf
       const targetAyahNum = activeActionAyah || (currentPlayingAyah > 0 ? currentPlayingAyah : currentVisibleAyahRef.current);
       const targetAyahObj = surahAyahs.find((a) => a.ayahNumber === targetAyahNum) || surahAyahs[0];
       const targetPage = targetAyahObj ? targetAyahObj.page : (startPage || 1);
-      const targetPageIndex = surahPages.indexOf(targetPage);
 
-      goToPaperPage(targetPage);
-      anchorSurahRef.current = surahId;
+      goToPaperPage(targetPage); // the anchor effect scrolls once the paper view is shown
       setViewMode('mushaf');
-
-      if (targetPageIndex >= 0 && mushafFlatListRef.current) {
-        mushafFlatListRef.current.scrollToOffset({
-          offset: targetPageIndex * PAGE_ITEM_HEIGHT,
-          animated: false,
-        });
-      }
     } else {
       // Transition from Mushaf to List (آية آية)
       const targetPage = currentVisiblePageRef.current;
@@ -555,26 +604,9 @@ export default function SurahScreen() {
 
       currentVisibleAyahRef.current = targetAyahNum;
       setCurrentVisibleAyah(targetAyahNum);
+      // Scrolled once the list is visible (a hidden list cannot measure or scroll).
+      pendingListIndexRef.current = targetAyahIndex >= 0 ? targetAyahIndex : null;
       setViewMode('list');
-
-      if (targetAyahIndex >= 0 && flatListRef.current) {
-        const estOffset = ayahOffsets[targetAyahIndex] || 0;
-        flatListRef.current.scrollToOffset({
-          offset: estOffset,
-          animated: false,
-        });
-        setTimeout(() => {
-          try {
-            flatListRef.current?.scrollToIndex({
-              index: targetAyahIndex,
-              animated: false,
-              viewPosition: 0,
-            });
-          } catch (e) {
-            // Handled safely by onScrollToIndexFailed
-          }
-        }, 50);
-      }
     }
   };
 
@@ -754,29 +786,41 @@ export default function SurahScreen() {
         >
           {/* Stop marker + hint as top lines, not floating over the mushaf page. */}
           <View style={styles.mushafHintBar}>
-            {currentStopLabel ? (
-              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary }]}>
-                <Ionicons name="flag" size={13} color="#FFF" />
-                <Text style={styles.mushafStopBadgeText}>توقف عند {currentStopLabel}</Text>
-              </View>
-            ) : null}
+            {/* Fixed-height slot: the label shows only on its page, but the slot is always
+                there so the page area never changes size while scrolling. */}
+            <View style={styles.mushafStopSlot}>
+              {currentStopLabel ? (
+                <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary }]}>
+                  <Ionicons name="flag" size={13} color="#FFF" />
+                  <Text style={styles.mushafStopBadgeText} numberOfLines={1}>توقف عند {currentStopLabel}</Text>
+                </View>
+              ) : null}
+            </View>
             <Text style={[styles.mushafHintText, { color: colors.textSecondary }]}>
               اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
             </Text>
           </View>
           <View
             style={styles.mushafScrollWrap}
-            onLayout={(e) => setMushafAreaHeight(Math.round(e.nativeEvent.layout.height))}
+            // Whole pixels, rounded DOWN: a page never exceeds the viewport (no peek), and page
+            // boundaries stay exact integers so fractions can't add up over 604 pages.
+            onLayout={(e) => setMushafAreaHeight(Math.floor(e.nativeEvent.layout.height))}
           >
             <FlatList
               ref={mushafFlatListRef}
               data={surahPages}
               keyExtractor={(item) => `mushaf_page_${item}`}
               onScroll={handleMushafScroll}
+              // Native only: react-native-web reports a 'drag' for programmatic scrolls too, which
+              // would cancel the landing scroll itself.
+              onScrollBeginDrag={Platform.OS === 'web' ? undefined : () => cancelPendingScrollRef.current()}
               onScrollEndDrag={handleMushafScrollEnd}
               onMomentumScrollEnd={handleMushafScrollEnd}
               scrollEventThrottle={16}
               snapToInterval={PAGE_ITEM_HEIGHT}
+              // react-native-web ignores snapToInterval; each page is exactly one viewport tall,
+              // so paging gives the same one-page-at-a-time scrolling there.
+              pagingEnabled={Platform.OS === 'web'}
               decelerationRate="fast"
               snapToAlignment="start"
               onViewableItemsChanged={onViewablePagesChanged}
@@ -793,22 +837,9 @@ export default function SurahScreen() {
                   mushafFlatListRef.current?.scrollToIndex({ index: info.index, animated: false, viewPosition: 0 });
                 }, 80);
               }}
-              renderItem={({ item: pageNum }) => (
-                <TouchableOpacity
-                  activeOpacity={1}
-                  style={styles.mushafPageTouch}
-                  onPress={() => setMushafPickerPage(pageNum)}
-                >
-                  <MushafPageView
-                    pageNumber={pageNum}
-                    ayahs={getAyahsByPage(pageNum)}
-                    selectedAyahId={currentPlayingAyah > 0 ? surahAyahs.find(a => a.ayahNumber === currentPlayingAyah)?.id : undefined}
-                    onSelectAyah={(ayah) => handlePlayAyah(ayah.ayahNumber)}
-                    fontSize={fontSize}
-                    dims={mushafDims}
-                  />
-                </TouchableOpacity>
-              )}
+              renderItem={renderMushafPage}
+              // A page fills the screen: keep only a few mounted (default ~21 is heavy on phones).
+              windowSize={5}
               contentContainerStyle={styles.mushafContent}
               showsVerticalScrollIndicator={false}
             />
@@ -834,6 +865,7 @@ export default function SurahScreen() {
             keyExtractor={(item) => `${item.surahId}_${item.ayahNumber}`}
             onViewableItemsChanged={onViewableAyahsChanged}
             viewabilityConfig={viewabilityConfig}
+            maxToRenderPerBatch={30}
             ListHeaderComponent={
               <View style={styles.listHeaderWrap}>
                 {/* Surah Info Banner */}
@@ -855,14 +887,20 @@ export default function SurahScreen() {
               </View>
             }
             onScrollToIndexFailed={(info) => {
-              const targetOffset = ayahOffsets[info.index] || (info.index * 160);
-              flatListRef.current?.scrollToOffset({
-                offset: targetOffset,
-                animated: false,
-              });
+              // Ayahs have different heights, so a far ayah is reached in steps: jump to an
+              // estimate from the MEASURED average height, let those rows render, try again.
+              // The list only grows a batch at a time, so a far ayah (2:265) can take a few
+              // dozen rounds; 60 covers the longest surah.
+              if (listScrollAttemptRef.current++ >= 60) return;
+              const estimate = info.averageItemLength > 0 ? info.averageItemLength * info.index : ayahOffsets[info.index] || 0;
+              flatListRef.current?.scrollToOffset({ offset: estimate, animated: false });
               setTimeout(() => {
-                flatListRef.current?.scrollToIndex({ index: info.index, animated: false, viewPosition: 0 });
-              }, 80);
+                try {
+                  flatListRef.current?.scrollToIndex({ index: info.index, animated: false, viewPosition: 0 });
+                } catch {
+                  // reported again through onScrollToIndexFailed
+                }
+              }, 100);
             }}
           renderItem={({ item, index }) => (
             <AyahView
@@ -1263,6 +1301,13 @@ const styles = StyleSheet.create({
   },
   mushafPageTouch: {
     width: '100%',
+    alignItems: 'center',
+    justifyContent: 'center',
+    overflow: 'hidden',
+  },
+  mushafStopSlot: {
+    height: 26,
+    justifyContent: 'center',
   },
   mushafStopFixedBar: {
     flexDirection: 'row',
