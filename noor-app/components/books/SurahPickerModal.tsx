@@ -4,7 +4,6 @@ import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import { surahsMetadata } from '../../data/metadata';
-import { getAsbabCount, placesLabel } from '../../services/asbabBooks';
 
 const stripTashkeel = (text: string) =>
   text.replace(/[ؐ-ًؚ-ٰٟۖ-ۭ]/g, '').replace(/ٱ/g, 'ا').trim();
@@ -13,9 +12,15 @@ interface SurahPickerModalProps {
   visible: boolean;
   onClose: () => void;
   onSelect: (surahId: number) => void;
+  /** Entries this section has for a surah. */
+  getCount: (surahId: number) => number;
+  /** Subtitle for a surah with entries, e.g. «٥ مواضع». */
+  countLabel: (count: number) => string;
+  /** Subtitle for a surah without entries. */
+  emptyLabel: string;
 }
 
-export default function SurahPickerModal({ visible, onClose, onSelect }: SurahPickerModalProps) {
+export default function SurahPickerModal({ visible, onClose, onSelect, getCount, countLabel, emptyLabel }: SurahPickerModalProps) {
   const { colors } = useTheme();
   const [search, setSearch] = useState('');
 
@@ -54,7 +59,7 @@ export default function SurahPickerModal({ visible, onClose, onSelect }: SurahPi
             data={surahs}
             keyExtractor={(item) => String(item.id)}
             renderItem={({ item, index }) => {
-              const count = getAsbabCount(item.id);
+              const count = getCount(item.id);
               return (
                 <TouchableOpacity
                   style={[styles.item, { backgroundColor: stripeBg(index, colors), borderBottomColor: colors.borderLight }]}
@@ -66,7 +71,7 @@ export default function SurahPickerModal({ visible, onClose, onSelect }: SurahPi
                   <View style={styles.info}>
                     <Text style={[styles.name, { color: colors.text }]}>{item.name}</Text>
                     <Text style={[styles.meta, { color: colors.textSecondary }]}>
-                      {count > 0 ? `${placesLabel(count)} في كتب أسباب النزول` : 'لا يوجد فيها سبب نزول في الكتابين'}
+                      {count > 0 ? countLabel(count) : emptyLabel}
                     </Text>
                   </View>
                   <Ionicons name="chevron-back" size={20} color={colors.textLight} />

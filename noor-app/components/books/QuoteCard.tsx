@@ -3,43 +3,44 @@ import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Fonts, Spacing, BorderRadius, rtlRow, rtlText } from '../../constants/theme';
-import { ASBAB_BOOKS, AsbabSource } from '../../services/asbabBooks';
 
 const PREVIEW_CHARS = 520;
 
-interface SourceCardProps {
-  source: AsbabSource;
+export interface QuoteBook {
+  /** Shown as «قال الإمام <author>»; bibliographic details live in Settings → مصادر وتوثيق الأقسام. */
+  author: string;
+  accent: { light: string; dark: string };
+  tint: { light: string; dark: string };
 }
 
-/** One verbatim quotation from a classical book, tinted by book. */
-export default function SourceCard({ source }: SourceCardProps) {
+interface QuoteCardProps {
+  book: QuoteBook;
+  text: string;
+  /** The book's own heading line, shown bold above the passage (e.g. al-Wahidi's «قوله تعالى: …»). */
+  heading?: string;
+}
+
+/** One verbatim passage from a classical book, tinted by book, collapsible when long. */
+export default function QuoteCard({ book, text, heading }: QuoteCardProps) {
   const { colors, isDark } = useTheme();
   const [expanded, setExpanded] = useState(false);
-  const book = ASBAB_BOOKS[source.book];
   const accent = isDark ? book.accent.dark : book.accent.light;
   const tint = isDark ? book.tint.dark : book.tint.light;
-
-  // Wahidi passages start with the book's own heading line («قوله تعالى: {...} [n].»).
-  const [first, ...restLines] = source.text.split('\n');
-  const hasHeading = source.book === 'wahidi' && first.startsWith('قوله تعالى');
-  const body = hasHeading ? restLines.join('\n') : source.text;
-  const isLong = body.length > PREVIEW_CHARS;
-  const shown = expanded || !isLong ? body : body.slice(0, PREVIEW_CHARS).replace(/\s+\S*$/, '') + ' …';
+  const isLong = text.length > PREVIEW_CHARS;
+  const shown = expanded || !isLong ? text : text.slice(0, PREVIEW_CHARS).replace(/\s+\S*$/, '') + ' …';
 
   return (
     <View style={[styles.card, { backgroundColor: tint, borderColor: accent + '33' }]}>
       <View style={[styles.accentBar, { backgroundColor: accent }]} />
       <View style={styles.inner}>
-        {/* Each passage names its author; full bibliographic details live in Settings → مصادر وتوثيق الأقسام. */}
         <View style={styles.titleRow}>
           <View style={[styles.bookIcon, { backgroundColor: accent + '22' }]}>
             <Ionicons name="library-outline" size={15} color={accent} />
           </View>
           <Text style={[styles.bookTitle, { color: accent }]}>قال الإمام {book.author}</Text>
         </View>
-        {hasHeading && <Text style={[styles.heading, { color: colors.text }]}>{first}</Text>}
+        {heading ? <Text style={[styles.heading, { color: colors.text }]}>{heading}</Text> : null}
         <Text style={[styles.body, { color: colors.text }]}>{shown}</Text>
-
         {isLong && (
           <TouchableOpacity onPress={() => setExpanded(!expanded)} style={styles.moreBtn}>
             <Text style={[styles.moreText, { color: accent }]}>{expanded ? 'إخفاء' : 'عرض النص كاملاً'}</Text>

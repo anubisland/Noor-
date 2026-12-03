@@ -6,17 +6,25 @@ import { useTheme } from '../../context/ThemeContext';
 import { Fonts, Spacing, BorderRadius, Shadows, rtlRow } from '../../constants/theme';
 import { quranData } from '../../data/quran';
 import { audioService } from '../../services/audioService';
-import { AsbabGroup } from '../../services/asbabBooks';
-import SourceCard from './SourceCard';
+import { toArabicDigits } from '../../services/arabicLabels';
+import { ASBAB_BOOKS, AsbabGroup, AsbabSource } from '../../services/asbabBooks';
+import QuoteCard from '../books/QuoteCard';
 
-const toArabicDigits = (value: number | string) =>
-  String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
 
 function ayahLabel(ayahs: number[]): string {
   if (ayahs.length === 0) return 'عن السورة عامة';
   const first = ayahs[0];
   const last = ayahs[ayahs.length - 1];
   return last > first ? `الآيات ${toArabicDigits(first)}–${toArabicDigits(last)}` : `الآية ${toArabicDigits(first)}`;
+}
+
+/** al-Wahidi's passages open with his own heading line («قوله تعالى: {...} [n].»). */
+function splitHeading(source: AsbabSource): { heading?: string; text: string } {
+  const [first, ...rest] = source.text.split('\n');
+  if (source.book === 'wahidi' && first.startsWith('قوله تعالى') && rest.length) {
+    return { heading: first, text: rest.join('\n') };
+  }
+  return { text: source.text };
 }
 
 interface AyahGroupCardProps {
@@ -70,7 +78,7 @@ export default function AyahGroupCard({ surahId, group }: AyahGroupCardProps) {
       )}
 
       {group.sources.map((source, i) => (
-        <SourceCard key={`${source.book}-${i}`} source={source} />
+        <QuoteCard key={`${source.book}-${i}`} book={ASBAB_BOOKS[source.book]} {...splitHeading(source)} />
       ))}
     </View>
   );

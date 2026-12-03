@@ -64,14 +64,4 @@ export const SURAHS_WITH_ASBAB: number[] = Object.keys(groupsBySurah)
   .map(Number)
   .sort((a, b) => a - b);
 
-const toArabicDigits = (value: number) => String(value).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[Number(d)]);
-
-/** «موضع» with Arabic number agreement: موضع واحد، موضعان، ٣–١٠ مواضع، ١١+ موضعًا. */
-export function placesLabel(n: number): string {
-  if (n === 1) return 'موضع واحد';
-  if (n === 2) return 'موضعان';
-  const rest = n % 100;
-  return `${toArabicDigits(n)} ${rest >= 3 && rest <= 10 ? 'مواضع' : 'موضعًا'}`;
-}
-
 export const TOTAL_ASBAB_GROUPS = SURAHS_WITH_ASBAB.reduce((n, s) => n + getAsbabCount(s), 0);
