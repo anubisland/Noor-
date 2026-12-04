@@ -823,10 +823,15 @@ export default function SurahScreen() {
               onScrollEndDrag={handleMushafScrollEnd}
               onMomentumScrollEnd={handleMushafScrollEnd}
               scrollEventThrottle={16}
-              // One page per swipe on Android and web alike: the list's own height is exactly one
-              // page (style below), so paging stops on page boundaries. (snapToInterval did not snap
-              // on Android and is ignored on web.)
+              // One page per swipe. pagingEnabled makes Android snap at all (snapToInterval alone
+              // did not), and snapToInterval tells it the exact page height to snap to: on its own,
+              // Android pages by the view height it measures, which in release builds was ~50dp less
+              // than a page, so each swipe left part of the previous page showing. Web ignores
+              // snapToInterval and pages by the list height, which equals one page (style below).
               pagingEnabled
+              snapToInterval={PAGE_ITEM_HEIGHT}
+              snapToAlignment="start"
+              disableIntervalMomentum
               style={{ height: PAGE_ITEM_HEIGHT, flexGrow: 0 }}
               onViewableItemsChanged={onViewablePagesChanged}
               viewabilityConfig={pageViewabilityConfig}
