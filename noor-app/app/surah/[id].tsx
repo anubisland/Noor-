@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, Dimensions, Platform } from 'react-native';
+import { View, Text, StyleSheet, FlatList, TouchableOpacity, Modal, TextInput, NativeSyntheticEvent, NativeScrollEvent, Dimensions, Platform, PanResponder } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -389,50 +389,33 @@ export default function SurahScreen() {
     return cancel;
   }, []);
 
-  // ---- Native page snapping (Android's own snapping was unreliable, see the list props) ----
-  const dragStartPageRef = useRef(0);
-  const snapTargetRef = useRef<number | null>(null);
-  const snapToPage = useCallback((index: number) => {
-    const clamped = Math.max(0, Math.min(index, surahPages.length - 1));
-    snapTargetRef.current = clamped;
-    mushafFlatListRef.current?.scrollToOffset({ offset: clamped * itemHeightRef.current, animated: true });
-    const page = surahPages[clamped];
+  // ---- Native page turning ----
+  // Android ignored the app's scroll requests while its own fling was running, and its own
+  // paging snapped 1449px apart on 1600px pages (release builds, measured). So on native the
+  // list does not scroll by finger at all: a vertical swipe turns exactly one page.
+  const turnPage = useCallback((dir: number) => {
+    cancelPendingScrollRef.current(); // a swipe right after opening a favourite is never pulled back
+    const h = itemHeightRef.current;
+    const current = Math.max(0, surahPages.indexOf(currentVisiblePageRef.current));
+    const target = Math.max(0, Math.min(current + dir, surahPages.length - 1));
+    if (target === current) return;
+    mushafFlatListRef.current?.scrollToOffset({ offset: target * h, animated: true });
+    const page = surahPages[target];
     currentVisiblePageRef.current = page;
     setCurrentVisiblePage(page);
   }, [surahPages]);
-
-  const onMushafDragBegin = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    cancelPendingScrollRef.current(); // a swipe right after opening a favourite is never pulled back
-    snapTargetRef.current = null;
-    dragStartPageRef.current = Math.round(e.nativeEvent.contentOffset.y / itemHeightRef.current);
-  }, []);
-
-  // Finger lifted: the next/previous page if the drag went a quarter page or was a flick,
-  // otherwise back to the same page.
-  const onMushafDragEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const h = itemHeightRef.current;
-    const start = dragStartPageRef.current;
-    const delta = e.nativeEvent.contentOffset.y - start * h;
-    const speed = Math.abs(e.nativeEvent.velocity?.y ?? 0);
-    const turn = Math.abs(delta) > h * 0.25 || (speed > 0.3 && Math.abs(delta) > 8);
-    snapToPage(turn ? start + Math.sign(delta) : start);
-  }, [snapToPage]);
-
-  // A fling would carry the list past the target: restarting the snap scroll cancels it.
-  const onMushafMomentumBegin = useCallback(() => {
-    if (snapTargetRef.current != null) {
-      mushafFlatListRef.current?.scrollToOffset({ offset: snapTargetRef.current * itemHeightRef.current, animated: true });
-    }
-  }, []);
-
-  // Safety net: if anything left the list between pages, settle on the nearest page.
-  const onMushafMomentumEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const h = itemHeightRef.current;
-    const y = e.nativeEvent.contentOffset.y;
-    const nearest = Math.round(y / h);
-    if (Math.abs(y - nearest * h) > 1) snapToPage(nearest);
-    else handleMushafScrollEnd(e);
-  }, [snapToPage, handleMushafScrollEnd]);
+  const turnPageRef = useRef(turnPage);
+  turnPageRef.current = turnPage;
+  const mushafSwipe = useMemo(() => PanResponder.create({
+    // Only clear vertical drags: taps still reach the page (ayah selection).
+    onMoveShouldSetPanResponderCapture: (_e, g) => Math.abs(g.dy) > 12 && Math.abs(g.dy) > Math.abs(g.dx) * 1.5,
+    onPanResponderRelease: (_e, g) => {
+      if (Math.abs(g.dy) > 40 || (Math.abs(g.vy) > 0.3 && Math.abs(g.dy) > 12)) {
+        turnPageRef.current(g.dy < 0 ? 1 : -1);
+      }
+    },
+    onPanResponderTerminationRequest: () => false,
+  }), []);
 
   const measured = mushafAreaHeight != null;
   // A navigation request (open surah / favourite / search / jump): go to its page.
@@ -856,6 +839,7 @@ export default function SurahScreen() {
             // Whole pixels, rounded DOWN: a page never exceeds the viewport (no peek), and page
             // boundaries stay exact integers so fractions can't add up over 604 pages.
             onLayout={(e) => setMushafAreaHeight(Math.floor(e.nativeEvent.layout.height))}
+            {...(Platform.OS === 'web' ? {} : mushafSwipe.panHandlers)}
           >
             {/* Created only once the real area height is known, and recreated if it changes:
                 Android keeps the paging/snap settings a list was created with, so a list made with
@@ -869,15 +853,11 @@ export default function SurahScreen() {
               keyExtractor={(item) => `mushaf_page_${item}`}
               onScroll={handleMushafScroll}
               // One page per swipe. Web: CSS paging (the list is exactly one page tall, style below).
-              // Native: the app snaps itself (see snap handlers) — Android's own paging/snapToInterval
-              // snapped to points 1449px apart on 1600px pages in release builds (measured), leaving
-              // part of the previous page on screen after every swipe.
+              // Native: no finger scrolling; the swipe handler on the wrapper turns one page (see turnPage).
               pagingEnabled={Platform.OS === 'web'}
-              decelerationRate="fast"
-              onScrollBeginDrag={Platform.OS === 'web' ? undefined : onMushafDragBegin}
-              onScrollEndDrag={Platform.OS === 'web' ? handleMushafScrollEnd : onMushafDragEnd}
-              onMomentumScrollBegin={Platform.OS === 'web' ? undefined : onMushafMomentumBegin}
-              onMomentumScrollEnd={Platform.OS === 'web' ? handleMushafScrollEnd : onMushafMomentumEnd}
+              scrollEnabled={Platform.OS === 'web'}
+              onScrollEndDrag={Platform.OS === 'web' ? handleMushafScrollEnd : undefined}
+              onMomentumScrollEnd={handleMushafScrollEnd}
               scrollEventThrottle={16}
               style={{ height: PAGE_ITEM_HEIGHT, flexGrow: 0 }}
               onViewableItemsChanged={onViewablePagesChanged}
