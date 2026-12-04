@@ -69,10 +69,10 @@ export default function Header({
               <Ionicons name="chevron-down" size={16} color="#FFF" style={{ opacity: 0.85 }} />
             )}
           </View>
-          {/* One line: on narrow phones or with large text a wrapped line was hidden by the header
-              (the Mushaf page number vanished); shrink to fit instead. */}
+          {/* One line. No adjustsFontSizeToFit: on some Samsung phones it dropped the last word
+              (the Mushaf page number) instead of shrinking. */}
           {subtitle && (
-            <Text style={styles.subtitle} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+            <Text style={styles.subtitle} numberOfLines={1}>
               {subtitle}
             </Text>
           )}

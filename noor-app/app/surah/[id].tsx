@@ -34,6 +34,8 @@ const toArabicDigits = (num: number | string): string =>
 // Plain object, not StyleSheet: the app text-size setting scales StyleSheet font sizes, and this
 // small label must stay smaller than the Mushaf page text at any setting.
 const SMALL_FIXED_TEXT = { fontSize: 11, lineHeight: 16 };
+// Two stacked lines (stop label over hint) in the same fixed bar.
+const STACKED_TEXT = { fontSize: 9, lineHeight: 13 };
 
 export default function SurahScreen() {
   const { id, initialMode, initialAyah, initialPage } = useLocalSearchParams<{ id: string; initialMode?: 'list' | 'mushaf'; initialAyah?: string; initialPage?: string }>();
@@ -657,7 +659,7 @@ export default function SurahScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title={displaySurah?.name ?? surahMeta.name}
-        subtitle={`${toArabicDigits(displaySurah?.versesCount ?? surahMeta.versesCount)} آية • الصفحة ${toArabicDigits(currentVisiblePage)}`}
+        subtitle={`الصفحة ${toArabicDigits(currentVisiblePage)} • ${toArabicDigits(displaySurah?.versesCount ?? surahMeta.versesCount)} آية`}
         showBack
         onTitlePress={() => setShowSurahPicker(true)}
         rightIcon="options-outline"
@@ -817,19 +819,22 @@ export default function SurahScreen() {
           ]}
         >
           {/* Stop marker + hint as top lines, not floating over the mushaf page. */}
-          {/* One fixed-height row above the page: the hint always, plus the stop chip on its page.
-              Fixed height so the page area never resizes while scrolling; fixed small text so it
-              never outgrows the Mushaf text when the app text size is enlarged. */}
-          <View style={[styles.mushafHintBar, { flexDirection: rtlRow, gap: 6 }]}>
+          {/* Fixed-height bar above the page (the page area never resizes while scrolling): the hint,
+              and on the favourite's page the stop label stacked above it. Fixed small text so it never
+              outgrows the Mushaf text when the app text size is enlarged. */}
+          <View style={styles.mushafHintBar}>
             {currentStopLabel ? (
-              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary, flexShrink: 0 }]}>
-                <Ionicons name="flag" size={11} color="#FFF" />
-                <Text style={[styles.mushafStopBadgeText, SMALL_FIXED_TEXT]} numberOfLines={1}>
+              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary, paddingVertical: 0 }]}>
+                <Ionicons name="flag" size={9} color="#FFF" />
+                <Text style={[styles.mushafStopBadgeText, STACKED_TEXT]} numberOfLines={1}>
                   توقف عند {currentStopLabel}
                 </Text>
               </View>
             ) : null}
-            <Text style={[styles.mushafHintText, SMALL_FIXED_TEXT, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
+            <Text
+              style={[styles.mushafHintText, currentStopLabel ? STACKED_TEXT : SMALL_FIXED_TEXT, { color: colors.textSecondary }]}
+              numberOfLines={1}
+            >
               اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
             </Text>
           </View>
@@ -1324,7 +1329,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   mushafHintBar: {
-    height: 26,
+    height: 30,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.md,
