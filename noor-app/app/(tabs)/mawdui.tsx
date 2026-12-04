@@ -11,6 +11,7 @@ import {
   TextInput,
   I18nManager,
 } from 'react-native';
+import StatusBarSpacer from '../../components/ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
@@ -388,7 +389,7 @@ export default function MawduiScreen() {
   // ========================================================
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+      <StatusBarSpacer />
 
       {/* Main Header */}
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
@@ -545,7 +546,7 @@ export default function MawduiScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+    paddingTop: Platform.OS === 'ios' ? 50 : 10,
     paddingBottom: Spacing.md,
     alignItems: 'center',
     gap: 4,
@@ -652,7 +653,7 @@ const styles = StyleSheet.create({
 
   // Topic Details
   topicHeader: {
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+    paddingTop: Platform.OS === 'ios' ? 50 : 10,
     paddingBottom: Spacing.xl,
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',

@@ -1,5 +1,6 @@
 import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity, StatusBar, Platform, I18nManager } from 'react-native';
+import StatusBarSpacer from './StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
@@ -32,14 +33,15 @@ export default function Header({
   const router = useRouter();
 
   return (
+    <>
+    <StatusBarSpacer />
     <View style={[
       styles.container,
       {
         backgroundColor: transparent ? 'transparent' : colors.primary,
-        paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+        paddingTop: Platform.OS === 'ios' ? 50 : 10,
       },
     ]}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
       <View style={styles.content}>
         <View style={styles.left}>
           {showBack && (
@@ -87,6 +89,7 @@ export default function Header({
         </View>
       </View>
     </View>
+    </>
   );
 }
 

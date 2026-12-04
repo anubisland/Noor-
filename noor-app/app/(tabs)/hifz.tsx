@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, Dimensions, Modal, FlatList, TextInput, I18nManager } from 'react-native';
+import StatusBarSpacer from '../../components/ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
@@ -179,7 +180,7 @@ export default function HifzScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+      <StatusBarSpacer />
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
         <Ionicons name="school" size={30} color="#FFF" />
         <Text style={styles.headerTitle}>المحفظ الذكي</Text>
@@ -254,7 +255,7 @@ export default function HifzScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+    paddingTop: Platform.OS === 'ios' ? 50 : 10,
     paddingBottom: Spacing.xxl,
     alignItems: 'center',
     gap: Spacing.xs,

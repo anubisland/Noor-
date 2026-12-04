@@ -659,7 +659,7 @@ export default function SurahScreen() {
     <View style={[styles.container, { backgroundColor: colors.background }]}>
       <Header
         title={displaySurah?.name ?? surahMeta.name}
-        subtitle={`الصفحة ${toArabicDigits(currentVisiblePage)} • ${toArabicDigits(displaySurah?.versesCount ?? surahMeta.versesCount)} آية`}
+        subtitle={`${toArabicDigits(displaySurah?.versesCount ?? surahMeta.versesCount)} آية • الصفحة ${toArabicDigits(currentVisiblePage)}‏`}
         showBack
         onTitlePress={() => setShowSurahPicker(true)}
         rightIcon="options-outline"
