@@ -159,7 +159,8 @@ export function topFrequentWords(limit = 60): Array<{ word: string; count: numbe
       if (!entries.length) continue;
       all.push({ word: mostFrequentSurface(entries), count: entries.length });
     }
-    all.sort((a, b) => b.count - a.count || a.word.localeCompare(b.word, 'ar'));
+    const arabicOrder = new Intl.Collator('ar').compare;
+    all.sort((a, b) => b.count - a.count || arabicOrder(a.word, b.word));
     topCache = all;
   }
   return topCache.slice(0, limit);

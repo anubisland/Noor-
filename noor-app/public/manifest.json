@@ -8,8 +8,8 @@
   "orientation": "portrait",
   "dir": "rtl",
   "lang": "ar",
-  "theme_color": "#0D7C5F",
-  "background_color": "#041E11",
+  "theme_color": "#FFFFFF",
+  "background_color": "#FFFFFF",
   "categories": ["education", "books", "lifestyle"],
   "icons": [
     {

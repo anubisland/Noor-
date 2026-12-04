@@ -22,10 +22,14 @@ const data = rootsData as unknown as {
 const roots = data.roots;
 const jamid = data.jamid;
 
+// One collator for all comparisons: localeCompare(…, 'ar') builds a new one per call, which on
+// Android took seconds over ~1,650 roots and made the screen ignore the first taps that opened it.
+const arabicOrder = new Intl.Collator('ar').compare;
+
 /** Roots in Arabic alphabetical order. */
-export const ROOTS: string[] = Object.keys(roots).sort((a, b) => a.localeCompare(b, 'ar'));
+export const ROOTS: string[] = Object.keys(roots).sort(arabicOrder);
 /** Proper names and fixed nouns, alphabetical. Each is its own entry with a single form. */
-export const JAMID: string[] = Object.keys(jamid).sort((a, b) => a.localeCompare(b, 'ar'));
+export const JAMID: string[] = Object.keys(jamid).sort(arabicOrder);
 
 export const isJamid = (key: string) => key in jamid;
 

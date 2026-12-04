@@ -1,4 +1,4 @@
-const CACHE_NAME = 'noor-al-quran-v2.0.9';
+const CACHE_NAME = 'noor-al-quran-v2.7.4';
 
 const PRECACHE_ASSETS = [
   '/Noor-/',

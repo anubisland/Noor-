@@ -95,7 +95,7 @@ export default function RootLayout() {
         <Head>
           <title>نور القرآن الكريم - المصحف الشريف</title>
           <meta name="description" content="تطبيق نور القرآن الكريم - المصحف الشريف، المتشابهات، التفاسير، وأسباب النزول" />
-          <meta name="theme-color" content="#0D7C5F" />
+          <meta name="theme-color" content="#FFFFFF" />
           <link rel="manifest" href="/Noor-/manifest.json" />
           <link rel="icon" type="image/png" href="/Noor-/favicon.png" />
           <link rel="apple-touch-icon" href="/Noor-/icons/icon-192.png" />
