@@ -120,6 +120,8 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     color: '#FFF',
     textAlign: 'center',
+    flexShrink: 1,
+    paddingHorizontal: 2, // slack for wider-than-measured fonts
   },
   subtitle: {
     fontSize: Fonts.sizes.sm,
@@ -127,6 +129,9 @@ const styles = StyleSheet.create({
     marginTop: 2,
     textAlign: 'center',
     writingDirection: 'rtl',
+    // Full header width, not the measured text width: Samsung fonts draw wider than Android
+    // measures them, so a shrink-wrapped line was cut short ("اختر الس…") with room to spare.
+    alignSelf: 'stretch',
   },
   source: {
     fontSize: Fonts.sizes.xs,
