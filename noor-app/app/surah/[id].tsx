@@ -389,6 +389,51 @@ export default function SurahScreen() {
     return cancel;
   }, []);
 
+  // ---- Native page snapping (Android's own snapping was unreliable, see the list props) ----
+  const dragStartPageRef = useRef(0);
+  const snapTargetRef = useRef<number | null>(null);
+  const snapToPage = useCallback((index: number) => {
+    const clamped = Math.max(0, Math.min(index, surahPages.length - 1));
+    snapTargetRef.current = clamped;
+    mushafFlatListRef.current?.scrollToOffset({ offset: clamped * itemHeightRef.current, animated: true });
+    const page = surahPages[clamped];
+    currentVisiblePageRef.current = page;
+    setCurrentVisiblePage(page);
+  }, [surahPages]);
+
+  const onMushafDragBegin = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    cancelPendingScrollRef.current(); // a swipe right after opening a favourite is never pulled back
+    snapTargetRef.current = null;
+    dragStartPageRef.current = Math.round(e.nativeEvent.contentOffset.y / itemHeightRef.current);
+  }, []);
+
+  // Finger lifted: the next/previous page if the drag went a quarter page or was a flick,
+  // otherwise back to the same page.
+  const onMushafDragEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const h = itemHeightRef.current;
+    const start = dragStartPageRef.current;
+    const delta = e.nativeEvent.contentOffset.y - start * h;
+    const speed = Math.abs(e.nativeEvent.velocity?.y ?? 0);
+    const turn = Math.abs(delta) > h * 0.25 || (speed > 0.3 && Math.abs(delta) > 8);
+    snapToPage(turn ? start + Math.sign(delta) : start);
+  }, [snapToPage]);
+
+  // A fling would carry the list past the target: restarting the snap scroll cancels it.
+  const onMushafMomentumBegin = useCallback(() => {
+    if (snapTargetRef.current != null) {
+      mushafFlatListRef.current?.scrollToOffset({ offset: snapTargetRef.current * itemHeightRef.current, animated: true });
+    }
+  }, []);
+
+  // Safety net: if anything left the list between pages, settle on the nearest page.
+  const onMushafMomentumEnd = useCallback((e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const h = itemHeightRef.current;
+    const y = e.nativeEvent.contentOffset.y;
+    const nearest = Math.round(y / h);
+    if (Math.abs(y - nearest * h) > 1) snapToPage(nearest);
+    else handleMushafScrollEnd(e);
+  }, [snapToPage, handleMushafScrollEnd]);
+
   const measured = mushafAreaHeight != null;
   // A navigation request (open surah / favourite / search / jump): go to its page.
   useEffect(() => {
@@ -823,21 +868,17 @@ export default function SurahScreen() {
               data={surahPages}
               keyExtractor={(item) => `mushaf_page_${item}`}
               onScroll={handleMushafScroll}
-              // Native only: react-native-web reports a 'drag' for programmatic scrolls too, which
-              // would cancel the landing scroll itself.
-              onScrollBeginDrag={Platform.OS === 'web' ? undefined : () => cancelPendingScrollRef.current()}
-              onScrollEndDrag={handleMushafScrollEnd}
-              onMomentumScrollEnd={handleMushafScrollEnd}
+              // One page per swipe. Web: CSS paging (the list is exactly one page tall, style below).
+              // Native: the app snaps itself (see snap handlers) — Android's own paging/snapToInterval
+              // snapped to points 1449px apart on 1600px pages in release builds (measured), leaving
+              // part of the previous page on screen after every swipe.
+              pagingEnabled={Platform.OS === 'web'}
+              decelerationRate="fast"
+              onScrollBeginDrag={Platform.OS === 'web' ? undefined : onMushafDragBegin}
+              onScrollEndDrag={Platform.OS === 'web' ? handleMushafScrollEnd : onMushafDragEnd}
+              onMomentumScrollBegin={Platform.OS === 'web' ? undefined : onMushafMomentumBegin}
+              onMomentumScrollEnd={Platform.OS === 'web' ? handleMushafScrollEnd : onMushafMomentumEnd}
               scrollEventThrottle={16}
-              // One page per swipe. pagingEnabled makes Android snap at all (snapToInterval alone
-              // did not), and snapToInterval tells it the exact page height to snap to: on its own,
-              // Android pages by the view height it measures, which in release builds was ~50dp less
-              // than a page, so each swipe left part of the previous page showing. Web ignores
-              // snapToInterval and pages by the list height, which equals one page (style below).
-              pagingEnabled
-              snapToInterval={PAGE_ITEM_HEIGHT}
-              snapToAlignment="start"
-              disableIntervalMomentum
               style={{ height: PAGE_ITEM_HEIGHT, flexGrow: 0 }}
               onViewableItemsChanged={onViewablePagesChanged}
               viewabilityConfig={pageViewabilityConfig}
