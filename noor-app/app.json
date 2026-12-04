@@ -2,7 +2,7 @@
   "expo": {
     "name": "زاد القرآن الكريم",
     "slug": "zad-al-quran",
-    "version": "2.6.1",
+    "version": "2.6.2",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "noor",
@@ -22,7 +22,7 @@
       }
     },
     "android": {
-      "versionCode": 54,
+      "versionCode": 55,
       "supportsRtl": true,
       "adaptiveIcon": {
         "backgroundColor": "#0D7C5F"
@@ -74,6 +74,10 @@
       "eas": {
         "projectId": "noor-quran-app"
       }
+    },
+    "androidNavigationBar": {
+      "backgroundColor": "#0D7C5F",
+      "barStyle": "light-content"
     }
   }
 }

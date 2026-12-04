@@ -20,6 +20,11 @@ const toArabicDigits = (num: number): string => {
 };
 
 export const PAGE_ASPECT_RATIO = 1024 / 1656;
+const FOOTER_HEIGHT = 26;
+// Plain objects, not StyleSheet: the app text-size setting scales StyleSheet font sizes, but the
+// page footer must stay smaller than the Mushaf text (an image that does not scale).
+const FOOTER_TEXT = { fontSize: 11, lineHeight: 15 };
+const FOOTER_NUMBER = { fontSize: 12, lineHeight: 16 };
 const { width } = Dimensions.get('window');
 
 export const getPageItemDimensions = () => {
@@ -35,7 +40,7 @@ export const getPageItemDimensions = () => {
     pageHeight = Math.max(360, Math.round(availableHeight));
     pageWidth = Math.round(pageHeight * PAGE_ASPECT_RATIO);
   }
-  const itemHeight = pageHeight + 50; // wrapper height (pageHeight + 34) + marginVertical (16)
+  const itemHeight = pageHeight + 42; // wrapper height (pageHeight + FOOTER_HEIGHT) + marginVertical (16)
   return { pageWidth, pageHeight, itemHeight };
 };
 
@@ -73,7 +78,7 @@ function MushafPageView({
   // If paper image loads cleanly, render authentic Madinah Mushaf paper page
   if (!imageError) {
     return (
-      <View style={[styles.paperPageWrapper, { width: pageWidth, height: pageHeight + 34 }]}>
+      <View style={[styles.paperPageWrapper, { width: pageWidth, height: pageHeight + FOOTER_HEIGHT }]}>
         {!imageLoaded && (
           <View style={[styles.loadingBox, { height: pageHeight }]}>
             <ActivityIndicator size="large" color="#1B7F5A" />
@@ -91,15 +96,15 @@ function MushafPageView({
         />
         {imageLoaded && (
           <View style={styles.paperPageFooter}>
-            <Text style={styles.paperFooterText}>
+            <Text style={[styles.paperFooterText, FOOTER_TEXT]}>
               {firstSurahMeta ? firstSurahMeta.name : ''}
             </Text>
             <View style={styles.paperPageNumberCircle}>
-              <Text style={styles.paperPageNumberText}>
+              <Text style={[styles.paperPageNumberText, FOOTER_NUMBER]}>
                 {toArabicDigits(pageNumber)}
               </Text>
             </View>
-            <Text style={styles.paperFooterText}>
+            <Text style={[styles.paperFooterText, FOOTER_TEXT]}>
               الجزء {toArabicDigits(currentJuz)}
             </Text>
           </View>
@@ -141,7 +146,7 @@ function MushafPageView({
   const hizbAyah = ayahs.find((a) => a.hizbQuarter && a.hizbQuarter > 0);
 
   return (
-    <View style={[styles.pageWrapper, { backgroundColor: colors.surface, borderColor: colors.border, width: pageWidth, height: pageHeight + 34 }]}>
+    <View style={[styles.pageWrapper, { backgroundColor: colors.surface, borderColor: colors.border, width: pageWidth, height: pageHeight + FOOTER_HEIGHT }]}>
       <View style={[styles.innerFrame, { borderColor: colors.primary + '35', flex: 1 }]}>
         <View style={[styles.pageHeader, { borderBottomColor: colors.primary + '25' }]}>
           <Text style={[styles.headerSurah, { color: colors.primary }]}>
@@ -260,7 +265,7 @@ const styles = StyleSheet.create({
     color: '#1B7F5A',
   },
   paperPageFooter: {
-    height: 34,
+    height: FOOTER_HEIGHT,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',

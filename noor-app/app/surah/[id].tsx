@@ -31,6 +31,10 @@ const COMPACT = Dimensions.get('window').width < 768;
 const toArabicDigits = (num: number | string): string =>
   String(num).replace(/[0-9]/g, (d) => '٠١٢٣٤٥٦٧٨٩'[parseInt(d, 10)]);
 
+// Plain object, not StyleSheet: the app text-size setting scales StyleSheet font sizes, and this
+// small label must stay smaller than the Mushaf page text at any setting.
+const SMALL_FIXED_TEXT = { fontSize: 11, lineHeight: 16 };
+
 export default function SurahScreen() {
   const { id, initialMode, initialAyah, initialPage } = useLocalSearchParams<{ id: string; initialMode?: 'list' | 'mushaf'; initialAyah?: string; initialPage?: string }>();
   const surahId = parseInt(id || '1');
@@ -124,15 +128,15 @@ export default function SurahScreen() {
     const win = Dimensions.get('window');
     const maxW = win.width > 600 ? Math.min(win.width - 24, 680) : win.width - 12;
     if (mushafAreaHeight && mushafAreaHeight > 240) {
-      // Reserve inside each item for the footer (~34) + vertical margins (~16).
-      let pageHeight = Math.max(200, mushafAreaHeight - 50); // short screens: shrink, never overflow
+      // Reserve inside each item for the footer (26) + vertical margins (16).
+      let pageHeight = Math.max(200, mushafAreaHeight - 42); // short screens: shrink, never overflow
       let pageWidth = Math.round(pageHeight * PAGE_ASPECT_RATIO);
       if (pageWidth > maxW) {
         pageWidth = maxW;
         pageHeight = Math.round(pageWidth / PAGE_ASPECT_RATIO);
       }
       // itemHeight == viewport → exactly one page per screen, no peek.
-      return { pageWidth, pageHeight, itemHeight: Math.max(pageHeight + 50, mushafAreaHeight) };
+      return { pageWidth, pageHeight, itemHeight: Math.max(pageHeight + 42, mushafAreaHeight) };
     }
     return getPageItemDimensions();
   }, [mushafAreaHeight]);
@@ -785,20 +789,22 @@ export default function SurahScreen() {
           ]}
         >
           {/* Stop marker + hint as top lines, not floating over the mushaf page. */}
+          {/* One fixed-height row above the page: the stop label on its page, the hint elsewhere.
+              Fixed height so the page area never resizes while scrolling; fixed small text so it
+              never outgrows the Mushaf text when the app text size is enlarged. */}
           <View style={styles.mushafHintBar}>
-            {/* Fixed-height slot: the label shows only on its page, but the slot is always
-                there so the page area never changes size while scrolling. */}
-            <View style={styles.mushafStopSlot}>
-              {currentStopLabel ? (
-                <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary }]}>
-                  <Ionicons name="flag" size={13} color="#FFF" />
-                  <Text style={styles.mushafStopBadgeText} numberOfLines={1}>توقف عند {currentStopLabel}</Text>
-                </View>
-              ) : null}
-            </View>
-            <Text style={[styles.mushafHintText, { color: colors.textSecondary }]}>
-              اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
-            </Text>
+            {currentStopLabel ? (
+              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary }]}>
+                <Ionicons name="flag" size={11} color="#FFF" />
+                <Text style={[styles.mushafStopBadgeText, SMALL_FIXED_TEXT]} numberOfLines={1}>
+                  توقف عند {currentStopLabel}
+                </Text>
+              </View>
+            ) : (
+              <Text style={[styles.mushafHintText, SMALL_FIXED_TEXT, { color: colors.textSecondary }]} numberOfLines={1}>
+                اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
+              </Text>
+            )}
           </View>
           <View
             style={styles.mushafScrollWrap}
@@ -817,12 +823,11 @@ export default function SurahScreen() {
               onScrollEndDrag={handleMushafScrollEnd}
               onMomentumScrollEnd={handleMushafScrollEnd}
               scrollEventThrottle={16}
-              snapToInterval={PAGE_ITEM_HEIGHT}
-              // react-native-web ignores snapToInterval; each page is exactly one viewport tall,
-              // so paging gives the same one-page-at-a-time scrolling there.
-              pagingEnabled={Platform.OS === 'web'}
-              decelerationRate="fast"
-              snapToAlignment="start"
+              // One page per swipe on Android and web alike: the list's own height is exactly one
+              // page (style below), so paging stops on page boundaries. (snapToInterval did not snap
+              // on Android and is ignored on web.)
+              pagingEnabled
+              style={{ height: PAGE_ITEM_HEIGHT, flexGrow: 0 }}
               onViewableItemsChanged={onViewablePagesChanged}
               viewabilityConfig={pageViewabilityConfig}
               getItemLayout={(data, index) => ({
@@ -1287,9 +1292,9 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   mushafHintBar: {
+    height: 26,
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 5,
+    justifyContent: 'center',
     paddingHorizontal: Spacing.md,
   },
   mushafHintText: {
@@ -1305,18 +1310,14 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
-  mushafStopSlot: {
-    height: 26,
-    justifyContent: 'center',
-  },
   mushafStopFixedBar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     alignSelf: 'center',
     gap: Spacing.xs,
-    paddingHorizontal: Spacing.md,
-    paddingVertical: 4,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
     borderRadius: BorderRadius.md,
   },
   mushafStopBadge: {
