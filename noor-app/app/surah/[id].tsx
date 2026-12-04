@@ -812,7 +812,13 @@ export default function SurahScreen() {
             // boundaries stay exact integers so fractions can't add up over 604 pages.
             onLayout={(e) => setMushafAreaHeight(Math.floor(e.nativeEvent.layout.height))}
           >
+            {/* Created only once the real area height is known, and recreated if it changes:
+                Android keeps the paging/snap settings a list was created with, so a list made with
+                the first, estimated page height kept paging by that height (1449px of a 1600px page)
+                and showed part of the previous page after every swipe. */}
+            {mushafAreaHeight != null && (
             <FlatList
+              key={`mushaf-${PAGE_ITEM_HEIGHT}`}
               ref={mushafFlatListRef}
               data={surahPages}
               keyExtractor={(item) => `mushaf_page_${item}`}
@@ -853,6 +859,7 @@ export default function SurahScreen() {
               contentContainerStyle={styles.mushafContent}
               showsVerticalScrollIndicator={false}
             />
+            )}
           </View>
         </View>
 
