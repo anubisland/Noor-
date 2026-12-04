@@ -14,6 +14,8 @@ const TAB_CONFIG: { [key: string]: { title: string; icon: keyof typeof Ionicons.
   more: { title: 'الإعدادات', icon: 'settings', activeColor: '#16A085' },
 };
 
+const TAB_BAR_GREEN = '#2E9478'; // header is #0D7C5F
+
 function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
   const { colors } = useTheme();
 
@@ -22,9 +24,10 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
       style={[
         styles.tabBarContainer,
         {
-          // The menu carries the green; the phone's own control bar below stays plain white.
-          backgroundColor: colors.primary,
-          borderTopColor: colors.primary,
+          // The menu carries the green, a shade lighter than the header (white icons still read
+          // clearly); the phone's own control bar below stays plain white.
+          backgroundColor: TAB_BAR_GREEN,
+          borderTopColor: TAB_BAR_GREEN,
           flexDirection: rtlRow,
         },
       ]}
