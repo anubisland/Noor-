@@ -22,8 +22,9 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
       style={[
         styles.tabBarContainer,
         {
-          backgroundColor: colors.surface,
-          borderTopColor: colors.border,
+          // The menu carries the green; the phone's own control bar below stays plain white.
+          backgroundColor: colors.primary,
+          borderTopColor: colors.primary,
           flexDirection: rtlRow,
         },
       ]}
@@ -55,8 +56,8 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
           });
         };
 
-        const activeColor = conf.activeColor;
-        const inactiveColor = '#94A3B8';
+        const activeColor = '#FFFFFF';
+        const inactiveColor = 'rgba(255,255,255,0.65)';
 
         return (
           <TouchableOpacity
@@ -72,7 +73,7 @@ function CustomTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
             <View
               style={[
                 styles.iconContainer,
-                isFocused && { backgroundColor: activeColor + '18' },
+                isFocused && { backgroundColor: 'rgba(255,255,255,0.18)' },
               ]}
             >
               <Ionicons
