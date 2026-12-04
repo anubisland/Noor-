@@ -817,22 +817,21 @@ export default function SurahScreen() {
           ]}
         >
           {/* Stop marker + hint as top lines, not floating over the mushaf page. */}
-          {/* One fixed-height row above the page: the stop label on its page, the hint elsewhere.
+          {/* One fixed-height row above the page: the hint always, plus the stop chip on its page.
               Fixed height so the page area never resizes while scrolling; fixed small text so it
               never outgrows the Mushaf text when the app text size is enlarged. */}
-          <View style={styles.mushafHintBar}>
+          <View style={[styles.mushafHintBar, { flexDirection: rtlRow, gap: 6 }]}>
             {currentStopLabel ? (
-              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary }]}>
+              <View style={[styles.mushafStopFixedBar, { backgroundColor: colors.secondary, flexShrink: 0 }]}>
                 <Ionicons name="flag" size={11} color="#FFF" />
                 <Text style={[styles.mushafStopBadgeText, SMALL_FIXED_TEXT]} numberOfLines={1}>
                   توقف عند {currentStopLabel}
                 </Text>
               </View>
-            ) : (
-              <Text style={[styles.mushafHintText, SMALL_FIXED_TEXT, { color: colors.textSecondary }]} numberOfLines={1}>
-                اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
-              </Text>
-            )}
+            ) : null}
+            <Text style={[styles.mushafHintText, SMALL_FIXED_TEXT, { color: colors.textSecondary, flex: 1 }]} numberOfLines={1}>
+              اضغط على أي صفحة لاختيار آية (تحديد/مفضلة)، وللبحث استخدم زرّ العدسة
+            </Text>
           </View>
           <View
             style={styles.mushafScrollWrap}
