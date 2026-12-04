@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, I18nManager } from 'react-native';
+import StatusBarSpacer from '../../components/ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
@@ -46,7 +47,7 @@ export default function DuasScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={DUA_COLOR} />
+      <StatusBarSpacer />
 
       {/* Header */}
       <View style={[styles.header, { backgroundColor: DUA_COLOR }]}>
@@ -181,7 +182,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   header: {
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+    paddingTop: Platform.OS === 'ios' ? 50 : 10,
     paddingBottom: Spacing.xxl,
     paddingHorizontal: Spacing.lg,
     alignItems: 'center',

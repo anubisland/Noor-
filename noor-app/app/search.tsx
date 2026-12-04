@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity, StatusBar, Platform, I18nManager } from 'react-native';
+import StatusBarSpacer from '../components/ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { useTheme } from '../context/ThemeContext';
@@ -96,7 +97,7 @@ export default function SearchScreen() {
 
   return (
     <View style={[styles.container, { backgroundColor: colors.background }]}>
-      <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+      <StatusBarSpacer />
 
       <View style={[styles.header, { backgroundColor: colors.primary }]}>
         <View style={styles.headerRow}>
@@ -179,7 +180,7 @@ export default function SearchScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+    paddingTop: Platform.OS === 'ios' ? 50 : 10,
     paddingBottom: Spacing.md,
     paddingHorizontal: Spacing.lg,
   },

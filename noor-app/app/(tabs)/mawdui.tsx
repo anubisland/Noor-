@@ -410,7 +410,7 @@ export default function MawduiScreen() {
               size={15}
               color={activeTab === 'curated' ? colors.primary : '#FFF'}
             />
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabBtnText, activeTab === 'curated' && { color: colors.primary, fontWeight: '700' }]}>
+            <Text numberOfLines={1} style={[styles.tabBtnText, activeTab === 'curated' && { color: colors.primary, fontWeight: '700' }]}>
               الموضوعات ({toArabicDigits(quranTopics.length)})
             </Text>
           </TouchableOpacity>
@@ -424,7 +424,7 @@ export default function MawduiScreen() {
               size={15}
               color={activeTab === 'encyclopedia' ? colors.primary : '#FFF'}
             />
-            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabBtnText, activeTab === 'encyclopedia' && { color: colors.primary, fontWeight: '700' }]}>
+            <Text numberOfLines={1} style={[styles.tabBtnText, activeTab === 'encyclopedia' && { color: colors.primary, fontWeight: '700' }]}>
               الموسوعة (٦٠٠٠)
             </Text>
           </TouchableOpacity>
@@ -585,6 +585,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     color: '#FFF',
     fontWeight: '600',
+    textAlign: 'center',
+    alignSelf: 'stretch', // full button width: Samsung fonts draw wider than measured
   },
   grid: { padding: Spacing.md, paddingBottom: 60 },
   gridRow: { gap: Spacing.sm },

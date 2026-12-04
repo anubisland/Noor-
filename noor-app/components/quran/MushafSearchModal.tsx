@@ -3,6 +3,7 @@ import {
   View, Text, StyleSheet, FlatList, TouchableOpacity, Modal,
   StatusBar, Platform, TextInput,
 } from 'react-native';
+import StatusBarSpacer from '../ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
 import { Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlText } from '../../constants/theme';
@@ -80,7 +81,7 @@ export default function MushafSearchModal({ visible, onClose, onJump }: MushafSe
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
       <View style={[styles.container, { backgroundColor: colors.background }]}>
-        <StatusBar barStyle="light-content" backgroundColor={colors.primary} />
+        <StatusBarSpacer />
 
         <View style={[styles.header, { backgroundColor: colors.primary }]}>
           <View style={styles.headerRow}>
@@ -158,7 +159,7 @@ export default function MushafSearchModal({ visible, onClose, onJump }: MushafSe
 const styles = StyleSheet.create({
   container: { flex: 1 },
   header: {
-    paddingTop: Platform.OS === 'ios' ? 50 : (StatusBar.currentHeight || 0) + 10,
+    paddingTop: Platform.OS === 'ios' ? 50 : 10,
     paddingBottom: Spacing.md,
     paddingHorizontal: Spacing.lg,
   },
