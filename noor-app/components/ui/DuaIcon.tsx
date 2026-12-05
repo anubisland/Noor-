@@ -3,15 +3,16 @@ import Svg, { G, Rect } from 'react-native-svg';
 
 // Two open palms raised in supplication. Ionicons only has a single raised hand,
 // which reads as "stop", so the duas tiles and headers draw this instead.
+// Fingers held together, thumbs pointing outward, as hands are held in dua.
 function Hand() {
   return (
-    <G transform="rotate(10 16.5 21)">
+    <G transform="rotate(6 16.5 21)">
       <Rect x="13" y="11" width="7.4" height="9.4" rx="3.2" />
-      <Rect x="13.1" y="5.4" width="1.65" height="7.5" rx="0.82" />
-      <Rect x="15" y="4.4" width="1.65" height="8.5" rx="0.82" />
-      <Rect x="16.9" y="4.9" width="1.65" height="8" rx="0.82" />
-      <Rect x="18.75" y="6.4" width="1.6" height="6.5" rx="0.8" />
-      <Rect x="11.4" y="10.6" width="1.7" height="5.6" rx="0.85" transform="rotate(-24 12.2 16)" />
+      <Rect x="13" y="5.6" width="1.8" height="7.4" rx="0.9" />
+      <Rect x="14.85" y="4.6" width="1.8" height="8.4" rx="0.9" />
+      <Rect x="16.7" y="5" width="1.8" height="8" rx="0.9" />
+      <Rect x="18.55" y="6.4" width="1.8" height="6.6" rx="0.9" />
+      <Rect x="19.3" y="10.8" width="1.8" height="6.2" rx="0.9" transform="rotate(26 20.2 17)" />
     </G>
   );
 }
