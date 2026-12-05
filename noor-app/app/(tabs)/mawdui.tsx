@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import StatusBarSpacer from '../../components/ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
+import DuaIcon from '@/components/ui/DuaIcon';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
@@ -455,7 +456,9 @@ export default function MawduiScreen() {
                 activeOpacity={0.7}
               >
                 <View style={[styles.topicIcon, { backgroundColor: cardTheme.icon + '18' }]}>
-                  <Ionicons name={item.icon as any} size={28} color={cardTheme.icon} />
+                  {item.icon === 'hand-left'
+                    ? <DuaIcon size={30} color={cardTheme.icon} />
+                    : <Ionicons name={item.icon as any} size={28} color={cardTheme.icon} />}
                 </View>
                 <Text style={[styles.cardTitle, { color: colors.text }]}>{item.title}</Text>
                 <Text style={[styles.cardTitleEn, { color: colors.textSecondary }]}>{item.titleEn}</Text>

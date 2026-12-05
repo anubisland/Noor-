@@ -2,6 +2,7 @@ import React, { useState, useMemo } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, I18nManager } from 'react-native';
 import StatusBarSpacer from '../../components/ui/StatusBarSpacer';
 import { Ionicons } from '@expo/vector-icons';
+import DuaIcon from '@/components/ui/DuaIcon';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
 import {  Fonts, Spacing, BorderRadius, rtlRow, rtlText } from '../../constants/theme';
@@ -65,7 +66,7 @@ export default function DuasScreen() {
             <Ionicons name="arrow-forward" size={26} color="#FFF" />
           </TouchableOpacity>
         </View>
-        <Ionicons name="hand-left" size={32} color="#FFF" />
+        <DuaIcon size={34} color="#FFF" />
         <Text style={styles.headerTitle}>الأدعية القرآنية</Text>
         <Text style={styles.headerSubtitle}>
           {quranicDuas.length} دعاء من القرآن الكريم • {showTranslation ? 'مع الترجمة' : 'بدون ترجمة'} • حسب الإعدادات

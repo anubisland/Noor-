@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { View, Text, StyleSheet, ScrollView, TouchableOpacity, StatusBar, Platform, Dimensions, Image, I18nManager, useWindowDimensions, Modal, Linking, Share } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import DuaIcon from '@/components/ui/DuaIcon';
 import { useRouter } from 'expo-router';
 import { LinearGradient } from 'expo-linear-gradient';
 import ArabesquePattern from '../../components/home/ArabesquePattern';
@@ -385,7 +386,9 @@ export default function HomeScreen() {
                   activeOpacity={0.7}
                 >
                   <View style={[styles.featureIcon, { backgroundColor: feature.color + '15' }]}>
-                    <Ionicons name={feature.icon} size={28} color={feature.color} />
+                    {feature.id === 'duas'
+                      ? <DuaIcon size={30} color={feature.color} />
+                      : <Ionicons name={feature.icon} size={28} color={feature.color} />}
                   </View>
                   <Text style={[styles.featureTitle, { color: colors.text }]}>{feature.title}</Text>
                 </TouchableOpacity>
