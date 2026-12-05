@@ -71,10 +71,10 @@ export default function Header({
               <Ionicons name="chevron-down" size={16} color="#FFF" style={{ opacity: 0.85 }} />
             )}
           </View>
-          {/* One line. No adjustsFontSizeToFit: on some Samsung phones it dropped the last word
-              (the Mushaf page number) instead of shrinking. */}
+          {/* Up to two lines, so a long subtitle wraps instead of ending in "…". No
+              adjustsFontSizeToFit: on some Samsung phones it dropped the last word instead. */}
           {subtitle && (
-            <Text style={styles.subtitle} numberOfLines={1}>
+            <Text style={styles.subtitle} numberOfLines={2}>
               {subtitle}
             </Text>
           )}

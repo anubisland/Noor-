@@ -567,6 +567,7 @@ const styles = StyleSheet.create({
     padding: 3,
     marginTop: Spacing.sm,
     marginHorizontal: Spacing.sm,
+    alignSelf: 'stretch', // header centres its children; the tabs need the full width
   },
   tabBtn: {
     flex: 1,
@@ -574,19 +575,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 8,
-    paddingHorizontal: 4,
+    paddingHorizontal: 2,
     borderRadius: BorderRadius.full,
-    gap: 4,
+    gap: 3,
   },
   tabBtnActive: {
     backgroundColor: '#FFFFFF',
   },
   tabBtnText: {
-    fontSize: 15,
+    fontSize: 13,
     color: '#FFF',
     fontWeight: '600',
     textAlign: 'center',
-    alignSelf: 'stretch', // full button width: Samsung fonts draw wider than measured
+    flexShrink: 1, // row child: shrink inside the button, never past it
   },
   grid: { padding: Spacing.md, paddingBottom: 60 },
   gridRow: { gap: Spacing.sm },
