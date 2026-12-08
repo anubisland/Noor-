@@ -1,4 +1,4 @@
-import { Platform } from 'react-native';
+import { Platform, Linking } from 'react-native';
 import * as FileSystem from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
 import { quranData } from '../data/quran';
@@ -35,11 +35,24 @@ export interface WordExportOptions {
   tafsirSourceIds: string[];
 }
 
-export interface WordExportResult {
+export interface PreparedWordDocument {
+  bytes: Uint8Array;
+  base64?: string;
+  nativeUri?: string;
+  filename: string;
+  title: string;
+  subtitle: string;
+  bismillah?: string;
+  totalItems: number;
+  previewItems: DocxAyahItem[];
+  plainTextSummary: string;
+  sizeKB: number;
+}
+
+export interface WordActionResult {
   ok: boolean;
   cancelled?: boolean;
-  fallbackDownloaded?: boolean;
-  filename?: string;
+  unsupportedWebFileShare?: boolean;
   message: string;
 }
 
@@ -50,9 +63,13 @@ function sanitizeFileName(name: string): string {
     .trim();
 }
 
-async function generateDocxPayload(
+/**
+ * Prepare the editable .docx document ONCE (fetching any needed on-demand tafsirs,
+ * building the .docx bytes, and on native writing it to disk so Share is instant).
+ */
+export async function prepareWordDocument(
   options: WordExportOptions
-): Promise<{ bytes: Uint8Array; filename: string; title: string }> {
+): Promise<PreparedWordDocument> {
   const surahMeta = surahsMetadata.find((s) => s.id === options.surahId);
   const surah = quranData.find((s) => s.id === options.surahId);
   if (!surahMeta || !surah) {
@@ -86,7 +103,6 @@ async function generateDocxPayload(
     }
   }
 
-  // Translation lookup map (only when requested)
   const transMap = new Map<number, string>();
   if (options.includeTranslation) {
     for (const t of ALL_TRANSLATIONS) {
@@ -142,6 +158,7 @@ async function generateDocxPayload(
   if (tafsirNames.length > 0) {
     subtitleParts.push(`التفسير: ${tafsirNames.join('، ')}`);
   }
+  const subtitle = subtitleParts.join(' • ');
 
   const bismillah =
     options.includeAyahText && start === 1 && options.surahId !== 1 && options.surahId !== 9
@@ -150,7 +167,7 @@ async function generateDocxPayload(
 
   const bytes = buildSurahDocx({
     title,
-    subtitle: subtitleParts.join(' • '),
+    subtitle,
     bismillah,
     footerNote: `تم التصدير من تطبيق ${APP_CONFIG.name}`,
     items,
@@ -160,49 +177,79 @@ async function generateDocxPayload(
   const rangeSlug = isFullSurah ? '' : `_${start}-${end}`;
   const filename = `${sanitizeFileName(`${prefix}${surahMeta.name}${rangeSlug}`)}.docx`;
 
-  return { bytes, filename, title: `${title} (${rangeLabel})` };
+  // Plain-text excerpt for quick sharing on desktop browsers that do not support file sharing
+  const textLines: string[] = [title, subtitle, ''];
+  for (const it of items.slice(0, 10)) {
+    textLines.push(`— الآية ${toArabicDigits(it.ayahNumber)} —`);
+    if (it.arabicText) textLines.push(`${it.arabicText} ﴿${toArabicDigits(it.ayahNumber)}﴾`);
+    if (it.translation) textLines.push(it.translation);
+    if (it.tafsirs) {
+      for (const t of it.tafsirs) {
+        textLines.push(`تفسير ${t.sourceName}: ${t.text}`);
+      }
+    }
+    textLines.push('');
+  }
+  if (items.length > 10) {
+    textLines.push(`(... و${toArabicDigits(items.length - 10)} آية أخرى في ملف Word)`);
+  }
+  textLines.push(`— ${APP_CONFIG.name}`);
+
+  let base64: string | undefined;
+  let nativeUri: string | undefined;
+  if (Platform.OS !== 'web') {
+    base64 = uint8ToBase64(bytes);
+    const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
+    nativeUri = `${dir}${filename}`;
+    await FileSystem.writeAsStringAsync(nativeUri, base64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  }
+
+  return {
+    bytes,
+    base64,
+    nativeUri,
+    filename,
+    title,
+    subtitle,
+    bismillah,
+    totalItems: items.length,
+    previewItems: items.slice(0, 4),
+    plainTextSummary: textLines.join('\n'),
+    sizeKB: Math.max(1, Math.round(bytes.length / 1024)),
+  };
 }
 
-function triggerWebDownload(bytes: Uint8Array, filename: string): void {
-  const blob = new Blob([bytes as unknown as BlobPart], { type: DOCX_MIME });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = filename;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  setTimeout(() => URL.revokeObjectURL(url), 4000);
-}
-
-/** Download / save an editable Word (.docx) file directly to the user's device. */
-export async function downloadWordFile(
-  options: WordExportOptions
-): Promise<WordExportResult> {
-  const { bytes, filename, title } = await generateDocxPayload(options);
-
+/** Download / save the ALREADY-PREPARED editable .docx file (no regeneration). */
+export async function downloadPreparedWord(
+  prepared: PreparedWordDocument
+): Promise<WordActionResult> {
   if (Platform.OS === 'web') {
-    triggerWebDownload(bytes, filename);
+    const blob = new Blob([prepared.bytes as unknown as BlobPart], { type: DOCX_MIME });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = prepared.filename;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
     return {
       ok: true,
-      filename,
-      message: `تم تحميل ملف Word القابل للتعديل (${filename}) بنجاح.`,
+      message: `تم تحميل ملف Word القابل للتعديل (${prepared.filename}) بنجاح.`,
     };
   }
 
-  const base64 = uint8ToBase64(bytes);
+  const base64 = prepared.base64 || uint8ToBase64(prepared.bytes);
 
-  // Android: save directly into user-chosen folder (e.g. Downloads) as a writable .docx
+  // Android: save directly to user-chosen folder (e.g. Downloads) as a writable .docx
   if (Platform.OS === 'android' && FileSystem.StorageAccessFramework) {
     const perms = await FileSystem.StorageAccessFramework.requestDirectoryPermissionsAsync();
     if (!perms.granted) {
-      return {
-        ok: false,
-        cancelled: true,
-        message: 'تم إلغاء اختيار مجلد الحفظ.',
-      };
+      return { ok: false, cancelled: true, message: 'تم إلغاء اختيار مجلد الحفظ.' };
     }
-    const baseName = filename.replace(/\.docx$/i, '');
+    const baseName = prepared.filename.replace(/\.docx$/i, '');
     const fileUri = await FileSystem.StorageAccessFramework.createFileAsync(
       perms.directoryUri,
       baseName,
@@ -213,94 +260,103 @@ export async function downloadWordFile(
     });
     return {
       ok: true,
-      filename,
-      message: `تم حفظ ملف Word القابل للتعديل (${filename}) بنجاح.`,
+      message: `تم حفظ ملف Word القابل للتعديل (${prepared.filename}) بنجاح.`,
     };
   }
 
-  // Fallback (iOS / other native): write to document directory and open share/save sheet
-  const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
-  const fileUri = `${dir}${filename}`;
-  await FileSystem.writeAsStringAsync(fileUri, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
-  if (await Sharing.isAvailableAsync()) {
-    await Sharing.shareAsync(fileUri, {
+  // iOS / fallback
+  if (prepared.nativeUri && (await Sharing.isAvailableAsync())) {
+    await Sharing.shareAsync(prepared.nativeUri, {
       mimeType: DOCX_MIME,
-      dialogTitle: `حفظ ${title}`,
+      dialogTitle: `حفظ ${prepared.title}`,
       UTI: 'org.openxmlformats.wordprocessingml.document',
     });
   }
   return {
     ok: true,
-    filename,
-    message: `تم تجهيز ملف Word القابل للتعديل (${filename}).`,
+    message: `تم تجهيز ملف Word (${prepared.filename}).`,
   };
 }
 
-/** Share an editable Word (.docx) file via WhatsApp, Messenger, Email, etc. */
-export async function shareWordFile(
-  options: WordExportOptions
-): Promise<WordExportResult> {
-  const { bytes, filename, title } = await generateDocxPayload(options);
-
+/**
+ * Share the ALREADY-PREPARED editable .docx file directly (WhatsApp, Messenger, Email, etc.).
+ * NEVER triggers a duplicate download!
+ * On Web, calls navigator.share synchronously inside the tap gesture so mobile browsers
+ * open the native share sheet with the .docx attached.
+ */
+export async function sharePreparedWord(
+  prepared: PreparedWordDocument
+): Promise<WordActionResult> {
   if (Platform.OS === 'web') {
     if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
-      const file = new File([bytes as unknown as BlobPart], filename, { type: DOCX_MIME });
+      const file = new File([prepared.bytes as unknown as BlobPart], prepared.filename, {
+        type: DOCX_MIME,
+      });
       const canShareFiles =
         typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
       if (canShareFiles) {
         try {
           await navigator.share({
             files: [file],
-            title,
-            text: `${title} — ملف Word قابل للتعديل`,
+            title: prepared.title,
+            text: `${prepared.title} — ${prepared.subtitle}`,
           });
           return {
             ok: true,
-            filename,
             message: 'تمت مشاركة ملف Word بنجاح.',
           };
         } catch (err: any) {
           if (err?.name === 'AbortError') {
             return { ok: false, cancelled: true, message: 'تم إلغاء المشاركة.' };
           }
+          // Fall through to unsupported state without triggering a duplicate download
         }
       }
     }
-    // Desktop browsers without Web File Share: download the editable .docx automatically
-    triggerWebDownload(bytes, filename);
     return {
-      ok: true,
-      fallbackDownloaded: true,
-      filename,
+      ok: false,
+      unsupportedWebFileShare: true,
       message:
-        'تم تحميل ملف Word القابل للتعديل (المشاركة المباشرة للملفات تعمل من متصفح الهاتف؛ يمكنك إرفاق الملف المحمّل في واتساب أو ماسنجر أو الإيميل).',
+        'متصفح الكمبيوتر لا يسمح بمشاركة الملفات مباشرة — يمكنك مشاركة النص فورًا عبر واتساب أو الإيميل أدناه، أو إرفاق ملف Word الذي حمّلته.',
     };
   }
 
-  // Native (Android / iOS): write editable .docx and open native share sheet
-  const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
-  const fileUri = `${dir}${filename}`;
-  const base64 = uint8ToBase64(bytes);
-  await FileSystem.writeAsStringAsync(fileUri, base64, {
-    encoding: FileSystem.EncodingType.Base64,
-  });
+  // Native (Android / iOS): file is already written to prepared.nativeUri
+  let uri = prepared.nativeUri;
+  if (!uri) {
+    const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
+    uri = `${dir}${prepared.filename}`;
+    const base64 = prepared.base64 || uint8ToBase64(prepared.bytes);
+    await FileSystem.writeAsStringAsync(uri, base64, {
+      encoding: FileSystem.EncodingType.Base64,
+    });
+  }
 
-  const canShare = await Sharing.isAvailableAsync();
-  if (!canShare) {
+  if (!(await Sharing.isAvailableAsync())) {
     throw new Error('المشاركة غير متاحة على هذا الجهاز.');
   }
 
-  await Sharing.shareAsync(fileUri, {
+  await Sharing.shareAsync(uri, {
     mimeType: DOCX_MIME,
-    dialogTitle: `مشاركة ${title}`,
+    dialogTitle: `مشاركة ${prepared.title}`,
     UTI: 'org.openxmlformats.wordprocessingml.document',
   });
 
   return {
     ok: true,
-    filename,
-    message: 'تم تجهيز ملف Word القابل للتعديل للمشاركة.',
+    message: 'تم فتح نافذة المشاركة لملف Word القابل للتعديل.',
   };
+}
+
+/** Direct WhatsApp text share fallback for desktop browsers without Web File Share. */
+export function shareTextViaWhatsApp(prepared: PreparedWordDocument): void {
+  const url = `https://wa.me/?text=${encodeURIComponent(prepared.plainTextSummary)}`;
+  Linking.openURL(url).catch(() => {});
+}
+
+/** Direct Email text share fallback for desktop browsers without Web File Share. */
+export function shareTextViaEmail(prepared: PreparedWordDocument): void {
+  const subject = encodeURIComponent(`${prepared.title} — ${prepared.subtitle}`);
+  const body = encodeURIComponent(prepared.plainTextSummary);
+  Linking.openURL(`mailto:?subject=${subject}&body=${body}`).catch(() => {});
 }
