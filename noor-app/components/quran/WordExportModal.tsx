@@ -674,6 +674,9 @@ export default function WordExportModal({
                       <Ionicons name="chatbox-ellipses-outline" size={18} color="#FFF" />
                       <Text style={styles.webShareChoiceText}>مشاركة كنص مباشر</Text>
                     </TouchableOpacity>
+                    <Text style={[styles.webShareHint, { color: colors.textSecondary }]}>
+                      اكتمال النص يعتمد على حدّ التطبيق المستقبِل (كواتساب أو ماسنجر)؛ لضمان وصول السورة كاملةً يُفضَّل «مشاركة كملف».
+                    </Text>
 
                     {showManualFallback && (
                       <View style={styles.quickShareRow}>
@@ -1051,6 +1054,14 @@ const styles = StyleSheet.create({
     color: '#FFF',
     fontSize: Fonts.sizes.xs,
     fontWeight: '800',
+  },
+  webShareHint: {
+    fontSize: 11,
+    fontWeight: '600',
+    lineHeight: 17,
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+    paddingHorizontal: 2,
   },
   quickShareRow: {
     flexDirection: rtlRow,
