@@ -120,6 +120,7 @@ export default function RootLayout() {
               <Stack.Screen name="(tabs)" />
               <Stack.Screen name="surah/[id]" />
               <Stack.Screen name="tafsir/[surahId]/[ayahId]" />
+              <Stack.Screen name="tafsir/surah/[id]" />
               <Stack.Screen name="memorize/[id]" />
               <Stack.Screen name="asbab/[id]" />
               <Stack.Screen name="mutashabihat/index" />

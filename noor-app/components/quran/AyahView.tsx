@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../../context/ThemeContext';
@@ -7,9 +7,12 @@ import { useApp } from '../../context/AppContext';
 import { BorderRadius, Fonts, Spacing, rtlRow, stripeBg } from '../../constants/theme';
 import { fetchEnglishTafsir } from '../../services/englishTafsirService';
 
-interface TafsirEntry {
+export interface TafsirEntry {
+  sourceId?: string;
   sourceName: string;
   text: string;
+  status?: 'ok' | 'loading' | 'error' | 'empty';
+  onRetry?: () => void;
 }
 
 interface AyahViewProps {
@@ -148,22 +151,49 @@ export default function AyahView({
       )}
 
       {/* Tafsir (Arabic and English) */}
-      {showTafsir && (
+      {showTafsir && ((tafsirs && tafsirs.length > 0) || (isTranslationVisible && !!englishTafsirText)) && (
         <View style={[styles.tafsirContainer, { borderTopColor: colors.borderLight }]}>
           {tafsirs && tafsirs.map((tafsir, idx) => (
-            <View key={idx} style={[styles.tafsirBlock, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.borderLight }]}>
+            <View key={tafsir.sourceId ?? idx} style={[styles.tafsirBlock, idx > 0 && { borderTopWidth: 1, borderTopColor: colors.borderLight }]}>
               <Text style={styles.tafsirSource}>
                 تفسير {tafsir.sourceName}
               </Text>
-              <Text style={styles.tafsirText}>
-                {tafsir.text}
-              </Text>
+              {tafsir.status === 'loading' ? (
+                <View style={styles.tafsirStateRow}>
+                  <ActivityIndicator size="small" color={colors.primary} />
+                  <Text style={[styles.tafsirStateText, { color: colors.textSecondary }]}>
+                    جارٍ تحميل تفسير {tafsir.sourceName}…
+                  </Text>
+                </View>
+              ) : tafsir.status === 'error' ? (
+                <View style={styles.tafsirStateRow}>
+                  <Text style={[styles.tafsirStateText, { color: colors.textSecondary }]}>
+                    تعذّر التحميل — يتطلّب اتصالًا بالإنترنت
+                  </Text>
+                  {tafsir.onRetry && (
+                    <TouchableOpacity
+                      style={[styles.tafsirRetryBtn, { backgroundColor: colors.primaryLight }]}
+                      onPress={tafsir.onRetry}
+                    >
+                      <Text style={[styles.tafsirRetryText, { color: colors.primary }]}>إعادة المحاولة</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+              ) : tafsir.status === 'empty' ? (
+                <Text style={[styles.tafsirStateText, { color: colors.textSecondary }]}>
+                  لا يوجد تفسير لهذه الآية في هذا المصدر.
+                </Text>
+              ) : (
+                <Text style={styles.tafsirText}>
+                  {tafsir.text}
+                </Text>
+              )}
             </View>
           ))}
 
           {/* English Tafsir when translation is also active */}
           {isTranslationVisible && !!englishTafsirText && (
-            <View style={[styles.tafsirBlock, { borderTopWidth: 1, borderTopColor: colors.borderLight }]}>
+            <View style={[styles.tafsirBlock, (tafsirs && tafsirs.length > 0) && { borderTopWidth: 1, borderTopColor: colors.borderLight }]}>
               <Text style={[styles.tafsirSource, { color: '#2563EB', textAlign: 'center' }]}>
                 {selectedEnglishTafsir === 'jalalayn' ? 'Tafsir Al-Jalalayn (English)' : 'Al-Mukhtasar in Tafsir (English)'}
               </Text>
@@ -304,6 +334,27 @@ const styles = StyleSheet.create({
     writingDirection: 'rtl',
     color: '#111827',
     fontWeight: '400',
+  },
+  tafsirStateRow: {
+    flexDirection: rtlRow,
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: Spacing.sm,
+    paddingVertical: 4,
+  },
+  tafsirStateText: {
+    fontSize: Fonts.sizes.sm,
+    writingDirection: 'rtl',
+    fontWeight: '600',
+  },
+  tafsirRetryBtn: {
+    paddingHorizontal: Spacing.md,
+    paddingVertical: 4,
+    borderRadius: BorderRadius.full,
+  },
+  tafsirRetryText: {
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '700',
   },
   actions: {
     flexDirection: rtlRow,

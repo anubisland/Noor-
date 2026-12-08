@@ -62,6 +62,22 @@ async function loadSurah(source: string, surahId: number): Promise<Map<number, s
   return p;
 }
 
+// Returns the cached map for a surah if already loaded, without triggering a fetch.
+export function getCachedRemoteSurahTafsir(
+  source: string,
+  surahId: number
+): Map<number, string> | undefined {
+  return cache.get(`${source}:${surahId}`);
+}
+
+// Downloads (or returns cached) tafsir map (ayahNumber -> text) for an entire surah.
+export async function loadRemoteSurahTafsir(
+  source: string,
+  surahId: number
+): Promise<Map<number, string>> {
+  return loadSurah(source, surahId);
+}
+
 // Returns the tafsir text for a specific ayah from an on-demand source, downloading
 // the surah's file on first use. Returns null when the file loaded but has no entry
 // for this ayah (a distinct "not available" state, never a silent blank). Throws on

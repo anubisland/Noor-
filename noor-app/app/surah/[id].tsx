@@ -6,7 +6,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useApp } from '../../context/AppContext';
 import {  Fonts, Spacing, BorderRadius, rtlRow, rtlAlign, rtlText, stripeBg } from '../../constants/theme';
 import Header from '../../components/ui/Header';
-import AyahView from '../../components/quran/AyahView';
+import AyahView, { TafsirEntry } from '../../components/quran/AyahView';
 import MushafPageView, { getPageItemDimensions, PAGE_ASPECT_RATIO } from '../../components/quran/MushafPageView';
 import MushafSearchModal from '../../components/quran/MushafSearchModal';
 import MushafPageAyahsModal from '../../components/quran/MushafPageAyahsModal';
@@ -18,7 +18,7 @@ import { englishBatch1 } from '../../data/translations/en-batch1';
 import { englishBatch2 } from '../../data/translations/en-batch2';
 import { englishBatch3 } from '../../data/translations/en-batch3';
 import { getTafsirForAyah } from '../../data/tafsir';
-import { isOnDemandSource } from '../../services/tafsirRemote';
+import { isOnDemandSource, loadRemoteSurahTafsir, getCachedRemoteSurahTafsir } from '../../services/tafsirRemote';
 import { ALL_TAFSIR_SOURCES } from '../../constants/config';
 import { audioService } from '../../services/audioService';
 import { normalizeArabic } from '../../services/arabicSearch';
@@ -284,15 +284,96 @@ export default function SurahScreen() {
     return translationsMap.get(ayahNumber);
   }, [translationsMap]);
 
-  const getTafsirs = useCallback((ayahNumber: number): { sourceName: string; text: string }[] => {
-    return selectedTafsirs
-      .map((id) => {
-        const source = ALL_TAFSIR_SOURCES.find((s) => s.id === id);
-        const text = getTafsirForAyah(surahId, ayahNumber, id);
-        return text && source ? { sourceName: source.name, text } : null;
-      })
-      .filter(Boolean) as { sourceName: string; text: string }[];
-  }, [surahId, selectedTafsirs]);
+  const [remoteTafsirs, setRemoteTafsirs] = useState<
+    Record<string, { status: 'loading' | 'ok' | 'error'; map?: Map<number, string> }>
+  >({});
+  const [remoteRetryTick, setRemoteRetryTick] = useState(0);
+
+  const selectedOnDemandKey = useMemo(
+    () => selectedTafsirs.filter((tid) => isOnDemandSource(tid)).join(','),
+    [selectedTafsirs]
+  );
+
+  // Load any selected on-demand tafsirs (e.g. الوسيط، السعدي، ابن كثير، الطبري، القرطبي)
+  // for this surah as soon as inline tafsir is enabled.
+  useEffect(() => {
+    if (!showTafsir || !selectedOnDemandKey) return;
+    let cancelled = false;
+    const ids = selectedOnDemandKey.split(',');
+    ids.forEach((sourceId) => {
+      const rkey = `${surahId}:${sourceId}`;
+      const cached = getCachedRemoteSurahTafsir(sourceId, surahId);
+      if (cached) {
+        setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'ok', map: cached } }));
+        return;
+      }
+      setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'loading' } }));
+      loadRemoteSurahTafsir(sourceId, surahId)
+        .then((map) => {
+          if (!cancelled) {
+            setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'ok', map } }));
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'error' } }));
+          }
+        });
+    });
+    return () => { cancelled = true; };
+  }, [showTafsir, surahId, selectedOnDemandKey, remoteRetryTick]);
+
+  const handleRetryRemoteTafsir = useCallback(() => {
+    setRemoteRetryTick((t) => t + 1);
+  }, []);
+
+  const getTafsirs = useCallback((ayahNumber: number): TafsirEntry[] => {
+    const entries: TafsirEntry[] = [];
+    for (const tid of selectedTafsirs) {
+      const source = ALL_TAFSIR_SOURCES.find((s) => s.id === tid);
+      if (!source) continue;
+      if (isOnDemandSource(tid)) {
+        const rkey = `${surahId}:${tid}`;
+        const cached = getCachedRemoteSurahTafsir(tid, surahId);
+        if (cached) {
+          const text = cached.get(ayahNumber);
+          entries.push({
+            sourceId: tid,
+            sourceName: source.name,
+            text: text ?? '',
+            status: cached.has(ayahNumber) && text ? 'ok' : 'empty',
+          });
+        } else {
+          const state = remoteTafsirs[rkey];
+          if (!state || state.status === 'loading') {
+            entries.push({ sourceId: tid, sourceName: source.name, text: '', status: 'loading' });
+          } else if (state.status === 'error') {
+            entries.push({
+              sourceId: tid,
+              sourceName: source.name,
+              text: '',
+              status: 'error',
+              onRetry: handleRetryRemoteTafsir,
+            });
+          } else {
+            const text = state.map?.get(ayahNumber);
+            entries.push({
+              sourceId: tid,
+              sourceName: source.name,
+              text: text ?? '',
+              status: state.map?.has(ayahNumber) && text ? 'ok' : 'empty',
+            });
+          }
+        }
+      } else {
+        const text = getTafsirForAyah(surahId, ayahNumber, tid);
+        if (text) {
+          entries.push({ sourceId: tid, sourceName: source.name, text, status: 'ok' });
+        }
+      }
+    }
+    return entries;
+  }, [surahId, selectedTafsirs, remoteTafsirs, handleRetryRemoteTafsir]);
 
   useEffect(() => {
     if (surahMeta && surahAyahs.length > 0) {
@@ -779,6 +860,17 @@ export default function SurahScreen() {
               </Text>
             </TouchableOpacity>
 
+            {/* Full Surah Tafsir */}
+            <TouchableOpacity
+              style={[styles.toolbarPill, styles.toolbarPillInactive]}
+              onPress={() => router.push(`/tafsir/surah/${surahId}`)}
+            >
+              <Ionicons name="document-text-outline" size={16} color="#1B7F5A" />
+              <Text style={[styles.toolbarPillText, { color: '#1B7F5A' }]}>
+                تفسير السورة
+              </Text>
+            </TouchableOpacity>
+
             {/* Font Size controls */}
             <View style={styles.fontControlsInline}>
               <TouchableOpacity
@@ -1032,19 +1124,25 @@ export default function SurahScreen() {
                 <Text style={[styles.settingLabel, { color: colors.textSecondary }]}>التفاسير المختارة</Text>
                 {showTafsir && (
                   <Text style={[styles.tafsirSummary, { color: colors.primary }]}>
-                    {(() => {
-                      const offlineNames = selectedTafsirs
-                        .filter((id) => !isOnDemandSource(id))
-                        .map((id) => ALL_TAFSIR_SOURCES.find((s) => s.id === id)?.name)
-                        .filter(Boolean);
-                      const hasOnDemand = selectedTafsirs.some((id) => isOnDemandSource(id));
-                      const base = offlineNames.length ? offlineNames.join('، ') : 'لا يوجد تفسير مضمّن مختار';
-                      return hasOnDemand ? `${base} — (المصادر عند الطلب تُعرض في «التفسير المقارن»)` : base;
-                    })()}
+                    {selectedTafsirs
+                      .map((tid) => ALL_TAFSIR_SOURCES.find((s) => s.id === tid)?.name)
+                      .filter(Boolean)
+                      .join('، ') || 'لم يتم اختيار تفسير'}
                   </Text>
                 )}
               </View>
               <Ionicons name={showTafsir ? 'checkmark-circle' : 'ellipse-outline'} size={24} color={showTafsir ? colors.primary : colors.textLight} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.settingRow, { borderTopWidth: 1, borderTopColor: colors.borderLight }]}
+              onPress={() => {
+                setShowSettings(false);
+                router.push(`/tafsir/surah/${displaySurah?.id ?? surahId}`);
+              }}
+            >
+              <Text style={[styles.settingLabel, { color: colors.primary }]}>تفسير السورة كاملة</Text>
+              <Ionicons name="document-text-outline" size={24} color={colors.primary} />
             </TouchableOpacity>
 
             {/* English Tafsir Selection */}

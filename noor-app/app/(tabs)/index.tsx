@@ -163,7 +163,7 @@ export default function HomeScreen() {
         route: '/bookmarks' as const,
       },
     ],
-    // Row 4 — Concordance of Quran words (فهرس ألفاظ القرآن)
+    // Row 4 — Concordance & Full Surah Tafsir
     [
       {
         id: 'concordance',
@@ -173,6 +173,15 @@ export default function HomeScreen() {
         cardBg: '#ECFBFC',
         borderColor: 'rgba(14, 124, 134, 0.22)',
         route: '/concordance' as const,
+      },
+      {
+        id: 'surah_tafsir',
+        title: 'تفسير السور',
+        icon: 'document-text' as const,
+        color: '#1B7F5A',
+        cardBg: '#EDF7F2',
+        borderColor: 'rgba(27, 127, 90, 0.22)',
+        route: '/tafsir/surah/0' as const,
       },
     ],
   ];

@@ -31,6 +31,7 @@ export default function TafsirScreen() {
   // Runtime-loaded tafsirs (not bundled): status + text per source, keyed by
   // surah:ayah so navigating ayahs can never flash the previous ayah's text.
   const [remote, setRemote] = useState<Record<string, { status: 'loading' | 'ok' | 'error' | 'empty'; text: string }>>({});
+  const [retryTick, setRetryTick] = useState(0);
 
   useEffect(() => {
     fetchEnglishTafsir(surahId, ayahId, selectedEnglishTafsir).then(setEnTafsir);
@@ -58,39 +59,41 @@ export default function TafsirScreen() {
     });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surahId, ayahId, onDemandKey]);
+  }, [surahId, ayahId, onDemandKey, retryTick]);
 
   const surahMeta = surahsMetadata.find((s) => s.id === surahId);
   const surahAyahs = quranData.find((s) => s.id === surahId)?.ayahs || [];
   const ayah = surahAyahs.find((a) => a.ayahNumber === ayahId);
 
-  // Offline (bundled) tafsirs: synchronous, drop sources with no text for this ayah.
-  const offlineTafsirs = ALL_TAFSIR_SOURCES
-    .filter((s) => selectedTafsirs.includes(s.id) && !isOnDemandSource(s.id))
-    .map((source) => ({
-      ...source,
-      kind: 'offline' as const,
-      status: 'ok' as const,
-      text: getTafsirForAyah(surahId, ayahId, source.id) || '',
-      isEnglish: false,
-    }))
-    .filter((t) => t.text);
-
-  // On-demand tafsirs: always shown (so the user sees the download state), text loaded async.
-  const onDemandTafsirs = onDemandSelected.map((source) => {
-    const r = remote[`${surahId}:${ayahId}:${source.id}`] || { status: 'loading' as const, text: '' };
-    return {
-      ...source,
-      kind: 'onDemand' as const,
-      status: r.status,
-      text: r.text,
-      isEnglish: false,
-    };
-  });
+  // Build selected Arabic tafsirs preserving the user's selectedTafsirs order.
+  const arabicTafsirs = selectedTafsirs
+    .map((tid) => {
+      const source = ALL_TAFSIR_SOURCES.find((s) => s.id === tid);
+      if (!source) return null;
+      if (isOnDemandSource(tid)) {
+        const r = remote[`${surahId}:${ayahId}:${tid}`] || { status: 'loading' as const, text: '' };
+        return {
+          ...source,
+          kind: 'onDemand' as const,
+          status: r.status,
+          text: r.text,
+          isEnglish: false,
+        };
+      }
+      const text = getTafsirForAyah(surahId, ayahId, tid) || '';
+      if (!text) return null;
+      return {
+        ...source,
+        kind: 'offline' as const,
+        status: 'ok' as const,
+        text,
+        isEnglish: false,
+      };
+    })
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const tafsirs = [
-    ...offlineTafsirs,
-    ...onDemandTafsirs,
+    ...arabicTafsirs,
     ...(enTafsir ? [{
       id: `en-${selectedEnglishTafsir}`,
       name: selectedEnglishTafsir === 'jalalayn' ? 'الجلالين (إنجليزي)' : 'المختصر في التفسير (إنجليزي)',
@@ -103,7 +106,10 @@ export default function TafsirScreen() {
     }] : [])
   ];
 
-  const activeSource = selectedSource || (tafsirs[0]?.id ?? '');
+  const activeSource =
+    selectedSource && tafsirs.some((t) => t.id === selectedSource)
+      ? selectedSource
+      : (tafsirs[0]?.id ?? '');
   const activeTafsir = tafsirs.find((t) => t.id === activeSource);
 
   const renderBody = (t: any) => {
@@ -123,6 +129,12 @@ export default function TafsirScreen() {
           <Text style={[styles.bodyStateText, { color: colors.textSecondary }]}>
             تعذّر التحميل — يتطلّب اتصالًا بالإنترنت. تحقّق من الاتصال ثم أعد المحاولة.
           </Text>
+          <TouchableOpacity
+            style={[styles.retryBtn, { backgroundColor: colors.primaryLight }]}
+            onPress={() => setRetryTick((x) => x + 1)}
+          >
+            <Text style={[styles.retryBtnText, { color: colors.primary }]}>إعادة المحاولة</Text>
+          </TouchableOpacity>
         </View>
       );
     }
@@ -162,6 +174,19 @@ export default function TafsirScreen() {
             </Text>
           </View>
         )}
+
+        {/* Full Surah Tafsir shortcut */}
+        <TouchableOpacity
+          style={[styles.fullSurahBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+          onPress={() => router.push(`/tafsir/surah/${surahId}`)}
+          activeOpacity={0.75}
+        >
+          <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+          <Text style={[styles.fullSurahBtnText, { color: colors.primary }]}>
+            تفسير {surahMeta?.name ?? 'السورة'} كاملة
+          </Text>
+          <Ionicons name="chevron-back" size={16} color={colors.primary} />
+        </TouchableOpacity>
 
         {/* View Mode Toggle */}
         <View style={[styles.viewToggle, { borderColor: colors.border }]}>
@@ -252,25 +277,29 @@ export default function TafsirScreen() {
           ))
         )}
 
-        {/* Navigation */}
+        {/* Navigation: Next on the right (→), Previous on the left (←) */}
         <View style={styles.navigation}>
-          {ayahId > 1 && (
-            <TouchableOpacity
-              style={[styles.navBtn, { backgroundColor: colors.primaryLight }]}
-              onPress={() => router.push(`/tafsir/${surahId}/${ayahId - 1}`)}
-            >
-              <Ionicons name="arrow-forward" size={20} color={colors.primary} />
-              <Text style={[styles.navText, { color: colors.primary }]}>الآية السابقة</Text>
-            </TouchableOpacity>
-          )}
-          {surahAyahs.length > ayahId && (
+          {surahAyahs.length > ayahId ? (
             <TouchableOpacity
               style={[styles.navBtn, { backgroundColor: colors.primaryLight }]}
               onPress={() => router.push(`/tafsir/${surahId}/${ayahId + 1}`)}
             >
+              <Ionicons name="arrow-forward" size={20} color={colors.primary} />
               <Text style={[styles.navText, { color: colors.primary }]}>الآية التالية</Text>
+            </TouchableOpacity>
+          ) : (
+            <View />
+          )}
+          {ayahId > 1 ? (
+            <TouchableOpacity
+              style={[styles.navBtn, { backgroundColor: colors.primaryLight }]}
+              onPress={() => router.push(`/tafsir/${surahId}/${ayahId - 1}`)}
+            >
+              <Text style={[styles.navText, { color: colors.primary }]}>الآية السابقة</Text>
               <Ionicons name="arrow-back" size={20} color={colors.primary} />
             </TouchableOpacity>
+          ) : (
+            <View />
           )}
         </View>
 
@@ -379,13 +408,38 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     writingDirection: 'rtl',
   },
+  retryBtn: {
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
+    borderRadius: BorderRadius.full,
+  },
+  retryBtnText: {
+    fontSize: Fonts.sizes.sm,
+    fontWeight: '700',
+  },
+  fullSurahBtn: {
+    flexDirection: rtlRow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.sm,
+    paddingVertical: Spacing.sm,
+    paddingHorizontal: Spacing.lg,
+    borderRadius: BorderRadius.lg,
+    borderWidth: 1,
+    marginBottom: Spacing.md,
+  },
+  fullSurahBtnText: {
+    fontSize: Fonts.sizes.sm,
+    fontWeight: '700',
+    writingDirection: 'rtl',
+  },
   navigation: {
-    flexDirection: 'row',
+    flexDirection: rtlRow,
     justifyContent: 'space-between',
     gap: Spacing.md,
   },
   navBtn: {
-    flexDirection: 'row',
+    flexDirection: rtlRow,
     alignItems: 'center',
     gap: Spacing.sm,
     paddingVertical: Spacing.sm,

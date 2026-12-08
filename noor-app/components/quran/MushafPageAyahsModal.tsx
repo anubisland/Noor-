@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -11,9 +11,10 @@ import { englishBatch1 } from '../../data/translations/en-batch1';
 import { englishBatch2 } from '../../data/translations/en-batch2';
 import { englishBatch3 } from '../../data/translations/en-batch3';
 import { getTafsirForAyah } from '../../data/tafsir';
+import { isOnDemandSource, loadRemoteSurahTafsir, getCachedRemoteSurahTafsir } from '../../services/tafsirRemote';
 import { ALL_TAFSIR_SOURCES } from '../../constants/config';
 import { audioService } from '../../services/audioService';
-import AyahView from './AyahView';
+import AyahView, { TafsirEntry } from './AyahView';
 
 interface MushafPageAyahsModalProps {
   visible: boolean;
@@ -74,14 +75,94 @@ export default function MushafPageAyahsModal({
   }, []);
 
   const surahNameOf = (sid: number) => surahsMetadata.find((s) => s.id === sid)?.name || '';
-  const tafsirsFor = (a: Ayah) =>
-    selectedTafsirs
-      .map((id) => {
-        const source = ALL_TAFSIR_SOURCES.find((s) => s.id === id);
+
+  const [remoteTafsirs, setRemoteTafsirs] = useState<
+    Record<string, { status: 'loading' | 'ok' | 'error'; map?: Map<number, string> }>
+  >({});
+  const [retryTick, setRetryTick] = useState(0);
+
+  const pageSurahIdsKey = useMemo(
+    () => Array.from(new Set(ayahs.map((a) => a.surahId))).join(','),
+    [ayahs]
+  );
+  const onDemandIdsKey = useMemo(
+    () => selectedTafsirs.filter((id) => isOnDemandSource(id)).join(','),
+    [selectedTafsirs]
+  );
+
+  useEffect(() => {
+    if (!visible || !showTafsir || !pageSurahIdsKey || !onDemandIdsKey) return;
+    let cancelled = false;
+    const surahIds = pageSurahIdsKey.split(',').map(Number);
+    const sourceIds = onDemandIdsKey.split(',');
+    for (const sid of surahIds) {
+      for (const sourceId of sourceIds) {
+        const rkey = `${sid}:${sourceId}`;
+        const cached = getCachedRemoteSurahTafsir(sourceId, sid);
+        if (cached) {
+          setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'ok', map: cached } }));
+          continue;
+        }
+        setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'loading' } }));
+        loadRemoteSurahTafsir(sourceId, sid)
+          .then((map) => {
+            if (!cancelled) {
+              setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'ok', map } }));
+            }
+          })
+          .catch(() => {
+            if (!cancelled) {
+              setRemoteTafsirs((prev) => ({ ...prev, [rkey]: { status: 'error' } }));
+            }
+          });
+      }
+    }
+    return () => { cancelled = true; };
+  }, [visible, showTafsir, pageSurahIdsKey, onDemandIdsKey, retryTick]);
+
+  const handleRetry = useCallback(() => setRetryTick((t) => t + 1), []);
+
+  const tafsirsFor = (a: Ayah): TafsirEntry[] => {
+    const entries: TafsirEntry[] = [];
+    for (const id of selectedTafsirs) {
+      const source = ALL_TAFSIR_SOURCES.find((s) => s.id === id);
+      if (!source) continue;
+      if (isOnDemandSource(id)) {
+        const rkey = `${a.surahId}:${id}`;
+        const cached = getCachedRemoteSurahTafsir(id, a.surahId);
+        if (cached) {
+          const text = cached.get(a.ayahNumber);
+          entries.push({
+            sourceId: id,
+            sourceName: source.name,
+            text: text ?? '',
+            status: cached.has(a.ayahNumber) && text ? 'ok' : 'empty',
+          });
+        } else {
+          const state = remoteTafsirs[rkey];
+          if (!state || state.status === 'loading') {
+            entries.push({ sourceId: id, sourceName: source.name, text: '', status: 'loading' });
+          } else if (state.status === 'error') {
+            entries.push({ sourceId: id, sourceName: source.name, text: '', status: 'error', onRetry: handleRetry });
+          } else {
+            const text = state.map?.get(a.ayahNumber);
+            entries.push({
+              sourceId: id,
+              sourceName: source.name,
+              text: text ?? '',
+              status: state.map?.has(a.ayahNumber) && text ? 'ok' : 'empty',
+            });
+          }
+        }
+      } else {
         const text = getTafsirForAyah(a.surahId, a.ayahNumber, id);
-        return text && source ? { sourceName: source.name, text } : null;
-      })
-      .filter(Boolean) as { sourceName: string; text: string }[];
+        if (text) {
+          entries.push({ sourceId: id, sourceName: source.name, text, status: 'ok' });
+        }
+      }
+    }
+    return entries;
+  };
 
   if (!visible) return null;
   // Inline absolute overlay (NOT a native <Modal>): on Android a native Modal
