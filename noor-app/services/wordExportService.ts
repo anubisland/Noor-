@@ -10,7 +10,7 @@ import { englishBatch3 } from '../data/translations/en-batch3';
 import { getTafsirForAyah } from '../data/tafsir';
 import { isOnDemandSource, loadRemoteSurahTafsir } from './tafsirRemote';
 import { ALL_TAFSIR_SOURCES, APP_CONFIG } from '../constants/config';
-import { buildSurahDocx, DocxAyahItem, uint8ToBase64 } from './docxBuilder';
+import { buildSurahDocx, buildSurahHtml, DocxAyahItem, DocxSurahDocument, uint8ToBase64 } from './docxBuilder';
 
 export const DOCX_MIME =
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
@@ -40,19 +40,21 @@ export interface PreparedWordDocument {
   base64?: string;
   nativeUri?: string;
   filename: string;
+  htmlContent: string;
+  htmlFilename: string;
   title: string;
   subtitle: string;
   bismillah?: string;
   totalItems: number;
   previewItems: DocxAyahItem[];
-  plainTextSummary: string;
+  plainTextFull: string;
   sizeKB: number;
 }
 
 export interface WordActionResult {
   ok: boolean;
   cancelled?: boolean;
-  unsupportedWebFileShare?: boolean;
+  needsManualShareFallback?: boolean;
   message: string;
 }
 
@@ -64,8 +66,8 @@ function sanitizeFileName(name: string): string {
 }
 
 /**
- * Prepare the editable .docx document ONCE (fetching any needed on-demand tafsirs,
- * building the .docx bytes, and on native writing it to disk so Share is instant).
+ * Prepare the editable .docx + .html + plain-text representations ONCE.
+ * On native Android/iOS, pre-writes the .docx to disk so Share opens instantly.
  */
 export async function prepareWordDocument(
   options: WordExportOptions
@@ -165,33 +167,38 @@ export async function prepareWordDocument(
       ? 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
       : undefined;
 
-  const bytes = buildSurahDocx({
+  const docSpec: DocxSurahDocument = {
     title,
     subtitle,
     bismillah,
     footerNote: `تم التصدير من تطبيق ${APP_CONFIG.name}`,
     items,
-  });
+  };
+
+  const bytes = buildSurahDocx(docSpec);
+  const htmlContent = buildSurahHtml(docSpec);
 
   const prefix = options.includeTafsir ? 'تفسير_' : '';
   const rangeSlug = isFullSurah ? '' : `_${start}-${end}`;
-  const filename = `${sanitizeFileName(`${prefix}${surahMeta.name}${rangeSlug}`)}.docx`;
+  const baseName = sanitizeFileName(`${prefix}${surahMeta.name}${rangeSlug}`);
+  const filename = `${baseName}.docx`;
+  const htmlFilename = `${baseName}.html`;
 
-  // Plain-text excerpt for quick sharing on desktop browsers that do not support file sharing
+  // Full formatted plain text for direct text sharing
   const textLines: string[] = [title, subtitle, ''];
-  for (const it of items.slice(0, 10)) {
+  if (bismillah) {
+    textLines.push(bismillah, '');
+  }
+  for (const it of items) {
     textLines.push(`— الآية ${toArabicDigits(it.ayahNumber)} —`);
     if (it.arabicText) textLines.push(`${it.arabicText} ﴿${toArabicDigits(it.ayahNumber)}﴾`);
     if (it.translation) textLines.push(it.translation);
     if (it.tafsirs) {
       for (const t of it.tafsirs) {
-        textLines.push(`تفسير ${t.sourceName}: ${t.text}`);
+        textLines.push(`تفسير ${t.sourceName}:\n${t.text}`);
       }
     }
     textLines.push('');
-  }
-  if (items.length > 10) {
-    textLines.push(`(... و${toArabicDigits(items.length - 10)} آية أخرى في ملف Word)`);
   }
   textLines.push(`— ${APP_CONFIG.name}`);
 
@@ -211,12 +218,14 @@ export async function prepareWordDocument(
     base64,
     nativeUri,
     filename,
+    htmlContent,
+    htmlFilename,
     title,
     subtitle,
     bismillah,
     totalItems: items.length,
     previewItems: items.slice(0, 4),
-    plainTextSummary: textLines.join('\n'),
+    plainTextFull: textLines.join('\n'),
     sizeKB: Math.max(1, Math.round(bytes.length / 1024)),
   };
 }
@@ -278,50 +287,10 @@ export async function downloadPreparedWord(
   };
 }
 
-/**
- * Share the ALREADY-PREPARED editable .docx file directly (WhatsApp, Messenger, Email, etc.).
- * NEVER triggers a duplicate download!
- * On Web, calls navigator.share synchronously inside the tap gesture so mobile browsers
- * open the native share sheet with the .docx attached.
- */
-export async function sharePreparedWord(
+/** Native (Android / iOS): share the ALREADY-PREPARED editable .docx file directly. */
+export async function sharePreparedWordNative(
   prepared: PreparedWordDocument
 ): Promise<WordActionResult> {
-  if (Platform.OS === 'web') {
-    if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
-      const file = new File([prepared.bytes as unknown as BlobPart], prepared.filename, {
-        type: DOCX_MIME,
-      });
-      const canShareFiles =
-        typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
-      if (canShareFiles) {
-        try {
-          await navigator.share({
-            files: [file],
-            title: prepared.title,
-            text: `${prepared.title} — ${prepared.subtitle}`,
-          });
-          return {
-            ok: true,
-            message: 'تمت مشاركة ملف Word بنجاح.',
-          };
-        } catch (err: any) {
-          if (err?.name === 'AbortError') {
-            return { ok: false, cancelled: true, message: 'تم إلغاء المشاركة.' };
-          }
-          // Fall through to unsupported state without triggering a duplicate download
-        }
-      }
-    }
-    return {
-      ok: false,
-      unsupportedWebFileShare: true,
-      message:
-        'متصفح الكمبيوتر لا يسمح بمشاركة الملفات مباشرة — يمكنك مشاركة النص فورًا عبر واتساب أو الإيميل أدناه، أو إرفاق ملف Word الذي حمّلته.',
-    };
-  }
-
-  // Native (Android / iOS): file is already written to prepared.nativeUri
   let uri = prepared.nativeUri;
   if (!uri) {
     const dir = FileSystem.documentDirectory || FileSystem.cacheDirectory || '';
@@ -344,19 +313,89 @@ export async function sharePreparedWord(
 
   return {
     ok: true,
-    message: 'تم فتح نافذة المشاركة لملف Word القابل للتعديل.',
+    message: 'تمت مشاركة ملف Word القابل للتعديل بنجاح.',
   };
 }
 
-/** Direct WhatsApp text share fallback for desktop browsers without Web File Share. */
+/**
+ * Web: share an editable HTML file (opens cleanly in Word & Google Docs and is
+ * permitted by mobile Chrome/Safari Web Share API). Never forces a duplicate download.
+ */
+export async function sharePreparedHtmlOnWeb(
+  prepared: PreparedWordDocument
+): Promise<WordActionResult> {
+  if (typeof navigator !== 'undefined' && typeof File !== 'undefined' && navigator.share) {
+    const file = new File([prepared.htmlContent], prepared.htmlFilename, {
+      type: 'text/html',
+    });
+    const canShareFiles =
+      typeof navigator.canShare === 'function' && navigator.canShare({ files: [file] });
+    if (canShareFiles) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: prepared.title,
+          text: `${prepared.title} — ${prepared.subtitle}`,
+        });
+        return {
+          ok: true,
+          message: 'تمت مشاركة الملف (HTML قابل للتعديل في Word) بنجاح.',
+        };
+      } catch (err: any) {
+        if (err?.name === 'AbortError') {
+          return { ok: false, cancelled: true, message: 'تم إلغاء المشاركة.' };
+        }
+      }
+    }
+  }
+  return {
+    ok: false,
+    needsManualShareFallback: true,
+    message:
+      'متصفح الكمبيوتر لا يدعم مشاركة الملفات مباشرةً — يمكنك المشاركة فورًا عبر واتساب أو الإيميل أدناه، أو تحميل ملف Word.',
+  };
+}
+
+/** Web: share the full formatted text directly via native Web Share API. */
+export async function sharePreparedTextOnWeb(
+  prepared: PreparedWordDocument
+): Promise<WordActionResult> {
+  if (typeof navigator !== 'undefined' && navigator.share) {
+    try {
+      await navigator.share({
+        title: prepared.title,
+        text: prepared.plainTextFull,
+      });
+      return {
+        ok: true,
+        message: 'تمت مشاركة النص بنجاح.',
+      };
+    } catch (err: any) {
+      if (err?.name === 'AbortError') {
+        return { ok: false, cancelled: true, message: 'تم إلغاء المشاركة.' };
+      }
+    }
+  }
+  return {
+    ok: false,
+    needsManualShareFallback: true,
+    message: 'اختر وسيلة المشاركة المباشرة أدناه (واتساب أو الإيميل):',
+  };
+}
+
+/** Direct WhatsApp text share fallback for desktop browsers without Web Share. */
 export function shareTextViaWhatsApp(prepared: PreparedWordDocument): void {
-  const url = `https://wa.me/?text=${encodeURIComponent(prepared.plainTextSummary)}`;
+  const text =
+    prepared.plainTextFull.length > 3500
+      ? `${prepared.plainTextFull.slice(0, 3500)}\n...\n(للقراءة الكاملة حمّل ملف Word)`
+      : prepared.plainTextFull;
+  const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
   Linking.openURL(url).catch(() => {});
 }
 
-/** Direct Email text share fallback for desktop browsers without Web File Share. */
+/** Direct Email text share fallback for desktop browsers without Web Share. */
 export function shareTextViaEmail(prepared: PreparedWordDocument): void {
   const subject = encodeURIComponent(`${prepared.title} — ${prepared.subtitle}`);
-  const body = encodeURIComponent(prepared.plainTextSummary);
+  const body = encodeURIComponent(prepared.plainTextFull.slice(0, 4000));
   Linking.openURL(`mailto:?subject=${subject}&body=${body}`).catch(() => {});
 }

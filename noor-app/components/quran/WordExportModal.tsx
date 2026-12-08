@@ -8,6 +8,7 @@ import {
   TextInput,
   ScrollView,
   ActivityIndicator,
+  Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../context/ThemeContext';
@@ -19,7 +20,9 @@ import {
   PreparedWordDocument,
   prepareWordDocument,
   downloadPreparedWord,
-  sharePreparedWord,
+  sharePreparedWordNative,
+  sharePreparedHtmlOnWeb,
+  sharePreparedTextOnWeb,
   shareTextViaWhatsApp,
   shareTextViaEmail,
 } from '../../services/wordExportService';
@@ -78,15 +81,16 @@ export default function WordExportModal({
     initialTafsirIds && initialTafsirIds.length > 0 ? initialTafsirIds : selectedTafsirs
   );
 
-  // Step 1 = configure options, Step 2 = preview prepared .docx + Share / Download directly
+  // Step 1 = options, Step 2 = Word preview + unified Share / Download
   const [prepared, setPrepared] = useState<PreparedWordDocument | null>(null);
   const [hasDownloaded, setHasDownloaded] = useState(false);
-  const [showDesktopTextShare, setShowDesktopTextShare] = useState(false);
+  const [hasShared, setHasShared] = useState(false);
+  const [showWebSharePicker, setShowWebSharePicker] = useState(false);
+  const [showManualFallback, setShowManualFallback] = useState(false);
 
   const [busyAction, setBusyAction] = useState<'prepare' | 'download' | 'share' | null>(null);
-  const [feedback, setFeedback] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
+  const [feedback, setFeedback] = useState<{ type: 'ok' | 'info' | 'error'; text: string } | null>(null);
 
-  // Reset state cleanly each time the modal opens
   useEffect(() => {
     if (!visible) return;
     const hasCustomRange =
@@ -108,7 +112,9 @@ export default function WordExportModal({
     );
     setPrepared(null);
     setHasDownloaded(false);
-    setShowDesktopTextShare(false);
+    setHasShared(false);
+    setShowWebSharePicker(false);
+    setShowManualFallback(false);
     setFeedback(null);
     setBusyAction(null);
   }, [
@@ -186,7 +192,9 @@ export default function WordExportModal({
       const doc = await prepareWordDocument(opts);
       setPrepared(doc);
       setHasDownloaded(false);
-      setShowDesktopTextShare(false);
+      setHasShared(false);
+      setShowWebSharePicker(false);
+      setShowManualFallback(false);
     } catch (err: any) {
       setFeedback({
         type: 'error',
@@ -197,17 +205,23 @@ export default function WordExportModal({
     }
   };
 
-  const handleSharePrepared = async () => {
+  const handlePrimarySharePress = async () => {
     if (!prepared) return;
     setFeedback(null);
+
+    if (Platform.OS === 'web') {
+      // Reveal the 2 web share choices (HTML file vs direct text) right in place
+      setShowWebSharePicker((v) => !v);
+      return;
+    }
+
+    // Native Android / iOS: share .docx directly
     setBusyAction('share');
     try {
-      const res = await sharePreparedWord(prepared);
+      const res = await sharePreparedWordNative(prepared);
       if (res.ok) {
+        setHasShared(true);
         setFeedback({ type: 'ok', text: res.message });
-      } else if (res.unsupportedWebFileShare) {
-        setShowDesktopTextShare(true);
-        setFeedback({ type: 'error', text: res.message });
       } else if (!res.cancelled) {
         setFeedback({ type: 'error', text: res.message });
       }
@@ -216,6 +230,48 @@ export default function WordExportModal({
         type: 'error',
         text: err?.message || 'تعذّرت مشاركة الملف.',
       });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleWebShareHtml = async () => {
+    if (!prepared) return;
+    setFeedback(null);
+    setBusyAction('share');
+    try {
+      const res = await sharePreparedHtmlOnWeb(prepared);
+      if (res.ok) {
+        setHasShared(true);
+        setShowManualFallback(false);
+        setFeedback({ type: 'ok', text: res.message });
+      } else if (res.needsManualShareFallback) {
+        setShowManualFallback(true);
+        setFeedback({ type: 'info', text: res.message });
+      } else if (!res.cancelled) {
+        setFeedback({ type: 'error', text: res.message });
+      }
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleWebShareText = async () => {
+    if (!prepared) return;
+    setFeedback(null);
+    setBusyAction('share');
+    try {
+      const res = await sharePreparedTextOnWeb(prepared);
+      if (res.ok) {
+        setHasShared(true);
+        setShowManualFallback(false);
+        setFeedback({ type: 'ok', text: res.message });
+      } else if (res.needsManualShareFallback) {
+        setShowManualFallback(true);
+        setFeedback({ type: 'info', text: res.message });
+      } else if (!res.cancelled) {
+        setFeedback({ type: 'error', text: res.message });
+      }
     } finally {
       setBusyAction(null);
     }
@@ -257,7 +313,8 @@ export default function WordExportModal({
                 onPress={() => {
                   setPrepared(null);
                   setFeedback(null);
-                  setShowDesktopTextShare(false);
+                  setShowWebSharePicker(false);
+                  setShowManualFallback(false);
                 }}
                 style={styles.backToOptsBtn}
               >
@@ -286,7 +343,7 @@ export default function WordExportModal({
             /* ================= STEP 1: OPTIONS ================= */
             <>
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
-                {/* 1. Scope: Full Surah vs Ayah Range */}
+                {/* 1. Scope */}
                 <Text style={[styles.sectionLabel, { color: colors.text }]}>نطاق الآيات</Text>
                 <View style={[styles.segmented, { borderColor: colors.border }]}>
                   <TouchableOpacity
@@ -423,7 +480,7 @@ export default function WordExportModal({
                   </TouchableOpacity>
                 </View>
 
-                {/* 3. Tafsir sources selector */}
+                {/* 3. Tafsir sources */}
                 {includeTafsir && (
                   <>
                     <Text style={[styles.sectionLabel, { color: colors.text, marginTop: Spacing.md }]}>
@@ -458,30 +515,20 @@ export default function WordExportModal({
                     </View>
                   </>
                 )}
+              </ScrollView>
 
+              {/* Pinned Feedback + Prepare Button */}
+              <View style={[styles.actions, { borderTopColor: colors.borderLight }]}>
                 {feedback && (
                   <View
                     style={[
                       styles.feedbackBox,
-                      {
-                        backgroundColor: feedback.type === 'ok' ? '#EAFAF1' : '#FDEDEC',
-                        borderColor: feedback.type === 'ok' ? '#16A34A' : '#DC2626',
-                      },
+                      { backgroundColor: '#FDEDEC', borderColor: '#DC2626' },
                     ]}
                   >
-                    <Text
-                      style={[
-                        styles.feedbackText,
-                        { color: feedback.type === 'ok' ? '#166534' : '#991B1B' },
-                      ]}
-                    >
-                      {feedback.text}
-                    </Text>
+                    <Text style={[styles.feedbackText, { color: '#991B1B' }]}>{feedback.text}</Text>
                   </View>
                 )}
-              </ScrollView>
-
-              <View style={[styles.actions, { borderTopColor: colors.borderLight }]}>
                 <TouchableOpacity
                   style={[
                     styles.actionBtn,
@@ -504,7 +551,7 @@ export default function WordExportModal({
               </View>
             </>
           ) : (
-            /* ================= STEP 2: WORD PREVIEW + DIRECT SHARE / DOWNLOAD ================= */
+            /* ================= STEP 2: WORD PREVIEW + UNIFIED SHARE / DOWNLOAD ================= */
             <>
               <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.body}>
                 {/* Editable ready badge */}
@@ -556,27 +603,46 @@ export default function WordExportModal({
                   {prepared.totalItems > prepared.previewItems.length && (
                     <View style={styles.paperMoreBox}>
                       <Text style={styles.paperMoreText}>
-                        + {toArabicDigits(prepared.totalItems - prepared.previewItems.length)} آية أخرى داخل ملف Word الجاهز
+                        + {toArabicDigits(prepared.totalItems - prepared.previewItems.length)} آية أخرى داخل الملف الجاهز
                       </Text>
                     </View>
                   )}
                 </View>
+              </ScrollView>
 
-                {/* Feedback message */}
+              {/* Pinned Footer: Always-visible feedback + Share / Download actions */}
+              <View style={[styles.actions, { borderTopColor: colors.borderLight }]}>
                 {feedback && (
                   <View
                     style={[
                       styles.feedbackBox,
                       {
-                        backgroundColor: feedback.type === 'ok' ? '#EAFAF1' : '#FEF3C7',
-                        borderColor: feedback.type === 'ok' ? '#16A34A' : '#D97706',
+                        backgroundColor:
+                          feedback.type === 'ok'
+                            ? '#EAFAF1'
+                            : feedback.type === 'info'
+                            ? '#FEF3C7'
+                            : '#FDEDEC',
+                        borderColor:
+                          feedback.type === 'ok'
+                            ? '#16A34A'
+                            : feedback.type === 'info'
+                            ? '#D97706'
+                            : '#DC2626',
                       },
                     ]}
                   >
                     <Text
                       style={[
                         styles.feedbackText,
-                        { color: feedback.type === 'ok' ? '#166534' : '#92400E' },
+                        {
+                          color:
+                            feedback.type === 'ok'
+                              ? '#166534'
+                              : feedback.type === 'info'
+                              ? '#92400E'
+                              : '#991B1B',
+                        },
                       ]}
                     >
                       {feedback.text}
@@ -584,71 +650,115 @@ export default function WordExportModal({
                   </View>
                 )}
 
-                {/* Desktop fallback quick share buttons (WhatsApp / Email) without forcing re-download */}
-                {showDesktopTextShare && (
-                  <View style={styles.quickShareRow}>
+                {/* Web inline share mode choices (revealed right in place when tapping مشاركة) */}
+                {Platform.OS === 'web' && showWebSharePicker && (
+                  <View style={[styles.webShareBox, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}>
+                    <Text style={[styles.webShareHeading, { color: colors.text }]}>
+                      اختر طريقة المشاركة:
+                    </Text>
                     <TouchableOpacity
-                      style={[styles.quickShareBtn, { backgroundColor: '#16A34A' }]}
-                      onPress={() => shareTextViaWhatsApp(prepared)}
+                      style={[styles.webShareChoiceBtn, { backgroundColor: '#2563EB' }]}
+                      disabled={busyAction !== null}
+                      onPress={handleWebShareHtml}
                     >
-                      <Ionicons name="logo-whatsapp" size={18} color="#FFF" />
-                      <Text style={styles.quickShareText}>مشاركة عبر واتساب</Text>
+                      <Ionicons name="document-outline" size={18} color="#FFF" />
+                      <Text style={styles.webShareChoiceText}>
+                        مشاركة كملف (HTML قابل للتعديل في Word)
+                      </Text>
                     </TouchableOpacity>
                     <TouchableOpacity
-                      style={[styles.quickShareBtn, { backgroundColor: '#475569' }]}
-                      onPress={() => shareTextViaEmail(prepared)}
+                      style={[styles.webShareChoiceBtn, { backgroundColor: '#0D7C5F' }]}
+                      disabled={busyAction !== null}
+                      onPress={handleWebShareText}
                     >
-                      <Ionicons name="mail-outline" size={18} color="#FFF" />
-                      <Text style={styles.quickShareText}>مشاركة عبر الإيميل</Text>
+                      <Ionicons name="chatbox-ellipses-outline" size={18} color="#FFF" />
+                      <Text style={styles.webShareChoiceText}>مشاركة كنص مباشر</Text>
                     </TouchableOpacity>
+
+                    {showManualFallback && (
+                      <View style={styles.quickShareRow}>
+                        <TouchableOpacity
+                          style={[styles.quickShareBtn, { backgroundColor: '#16A34A' }]}
+                          onPress={() => shareTextViaWhatsApp(prepared)}
+                        >
+                          <Ionicons name="logo-whatsapp" size={17} color="#FFF" />
+                          <Text style={styles.quickShareText}>واتساب</Text>
+                        </TouchableOpacity>
+                        <TouchableOpacity
+                          style={[styles.quickShareBtn, { backgroundColor: '#475569' }]}
+                          onPress={() => shareTextViaEmail(prepared)}
+                        >
+                          <Ionicons name="mail-outline" size={17} color="#FFF" />
+                          <Text style={styles.quickShareText}>إيميل</Text>
+                        </TouchableOpacity>
+                      </View>
+                    )}
                   </View>
                 )}
-              </ScrollView>
 
-              {/* Direct Actions directly under the Word preview */}
-              <View style={[styles.actions, { borderTopColor: colors.borderLight }]}>
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    { backgroundColor: '#2563EB', opacity: busyAction ? 0.7 : 1 },
-                  ]}
-                  disabled={busyAction !== null}
-                  onPress={handleSharePrepared}
-                >
-                  {busyAction === 'share' ? (
-                    <ActivityIndicator size="small" color="#FFF" />
-                  ) : (
-                    <Ionicons name="share-social-outline" size={20} color="#FFF" />
-                  )}
-                  <Text style={styles.actionBtnText}>
-                    مشاركة الملف مباشرة (واتساب، ماسنجر، إيميل)
-                  </Text>
-                </TouchableOpacity>
+                {/* Primary Share + Secondary Download row */}
+                <View style={styles.primaryActionsRow}>
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      { flex: 1.2, backgroundColor: '#2563EB', opacity: busyAction ? 0.7 : 1 },
+                    ]}
+                    disabled={busyAction !== null}
+                    onPress={handlePrimarySharePress}
+                  >
+                    {busyAction === 'share' ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Ionicons name="share-social-outline" size={19} color="#FFF" />
+                    )}
+                    <Text style={styles.actionBtnText}>
+                      {Platform.OS === 'web'
+                        ? showWebSharePicker
+                          ? 'إخفاء خيارات المشاركة'
+                          : 'مشاركة'
+                        : hasShared
+                        ? 'تمت المشاركة ✓'
+                        : 'مشاركة (Word)'}
+                    </Text>
+                  </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={[
-                    styles.actionBtn,
-                    {
-                      backgroundColor: hasDownloaded ? '#16A34A' : colors.primary,
-                      opacity: busyAction ? 0.7 : 1,
-                    },
-                  ]}
-                  disabled={busyAction !== null}
-                  onPress={handleDownloadPrepared}
-                >
-                  {busyAction === 'download' ? (
-                    <ActivityIndicator size="small" color="#FFF" />
-                  ) : (
-                    <Ionicons
-                      name={hasDownloaded ? 'checkmark-done-outline' : 'download-outline'}
-                      size={20}
-                      color="#FFF"
-                    />
-                  )}
-                  <Text style={styles.actionBtnText}>
-                    {hasDownloaded ? 'تم التحميل ✓ — حفظ نسخة أخرى' : 'تحميل / حفظ ملف Word (.docx)'}
-                  </Text>
-                </TouchableOpacity>
+                  <TouchableOpacity
+                    style={[
+                      styles.actionBtn,
+                      {
+                        flex: 1,
+                        backgroundColor: hasDownloaded ? '#16A34A' : colors.primary,
+                        opacity: busyAction ? 0.7 : 1,
+                      },
+                    ]}
+                    disabled={busyAction !== null}
+                    onPress={handleDownloadPrepared}
+                  >
+                    {busyAction === 'download' ? (
+                      <ActivityIndicator size="small" color="#FFF" />
+                    ) : (
+                      <Ionicons
+                        name={hasDownloaded ? 'checkmark-done-outline' : 'download-outline'}
+                        size={19}
+                        color="#FFF"
+                      />
+                    )}
+                    <Text style={styles.actionBtnText}>
+                      {hasDownloaded ? 'تم التحميل ✓' : 'تحميل فقط'}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                {hasShared && (
+                  <TouchableOpacity
+                    style={[styles.returnBtn, { backgroundColor: colors.surfaceVariant, borderColor: colors.border }]}
+                    onPress={onClose}
+                  >
+                    <Text style={[styles.returnBtnText, { color: colors.text }]}>
+                      العودة للقراءة
+                    </Text>
+                  </TouchableOpacity>
+                )}
               </View>
             </>
           )}
@@ -916,10 +1026,36 @@ const styles = StyleSheet.create({
     color: '#4B5563',
     writingDirection: 'rtl',
   },
+  webShareBox: {
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    padding: Spacing.sm,
+    gap: Spacing.xs,
+  },
+  webShareHeading: {
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '800',
+    textAlign: rtlText,
+    writingDirection: 'rtl',
+  },
+  webShareChoiceBtn: {
+    flexDirection: rtlRow,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingVertical: 10,
+    paddingHorizontal: Spacing.sm,
+    borderRadius: BorderRadius.md,
+  },
+  webShareChoiceText: {
+    color: '#FFF',
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '800',
+  },
   quickShareRow: {
     flexDirection: rtlRow,
     gap: Spacing.sm,
-    marginTop: Spacing.sm,
+    marginTop: 4,
   },
   quickShareBtn: {
     flex: 1,
@@ -927,7 +1063,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 10,
+    paddingVertical: 9,
     borderRadius: BorderRadius.md,
   },
   quickShareText: {
@@ -936,7 +1072,6 @@ const styles = StyleSheet.create({
     fontWeight: '700',
   },
   feedbackBox: {
-    marginTop: Spacing.sm,
     padding: Spacing.sm,
     borderRadius: BorderRadius.md,
     borderWidth: 1,
@@ -946,24 +1081,39 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     textAlign: rtlText,
     writingDirection: 'rtl',
-    lineHeight: 20,
+    lineHeight: 19,
   },
   actions: {
     padding: Spacing.md,
     borderTopWidth: 1,
     gap: Spacing.sm,
   },
+  primaryActionsRow: {
+    flexDirection: rtlRow,
+    gap: Spacing.sm,
+  },
   actionBtn: {
     flexDirection: rtlRow,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
+    gap: 6,
     paddingVertical: 12,
+    paddingHorizontal: Spacing.sm,
     borderRadius: BorderRadius.lg,
   },
   actionBtnText: {
     color: '#FFF',
     fontSize: Fonts.sizes.sm,
     fontWeight: '800',
+  },
+  returnBtn: {
+    paddingVertical: 9,
+    borderRadius: BorderRadius.md,
+    borderWidth: 1,
+    alignItems: 'center',
+  },
+  returnBtnText: {
+    fontSize: Fonts.sizes.xs,
+    fontWeight: '700',
   },
 });

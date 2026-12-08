@@ -458,3 +458,157 @@ export function buildSurahDocx(doc: DocxSurahDocument): Uint8Array {
     { name: 'word/document.xml', data: utf8Encode(documentXml) },
   ]);
 }
+
+function escapeHtml(str: string): string {
+  return str
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+/**
+ * Generates a clean, self-contained RTL Arabic HTML document that opens
+ * as an editable document in Microsoft Word, Google Docs, and browsers,
+ * and is permitted by mobile browsers' Web Share API.
+ */
+export function buildSurahHtml(doc: DocxSurahDocument): string {
+  const sections: string[] = [];
+
+  sections.push(`<h1 class="title">${escapeHtml(doc.title)}</h1>`);
+  if (doc.subtitle) {
+    sections.push(`<p class="subtitle">${escapeHtml(doc.subtitle)}</p>`);
+  }
+  if (doc.bismillah) {
+    sections.push(`<div class="bismillah">${escapeHtml(doc.bismillah)}</div>`);
+  }
+
+  for (const item of doc.items) {
+    const parts: string[] = [];
+    parts.push(`<div class="ayah-label">الآية ${toArabicDigits(item.ayahNumber)}</div>`);
+    if (item.arabicText) {
+      parts.push(
+        `<div class="ayah-text">${escapeHtml(item.arabicText)} ﴿${toArabicDigits(
+          item.ayahNumber
+        )}﴾</div>`
+      );
+    }
+    if (item.translation) {
+      parts.push(`<p class="translation" dir="ltr">${escapeHtml(item.translation)}</p>`);
+    }
+    if (item.tafsirs && item.tafsirs.length > 0) {
+      for (const t of item.tafsirs) {
+        parts.push(`<div class="tafsir-source">تفسير ${escapeHtml(t.sourceName)}:</div>`);
+        const paras = t.text
+          .split(/\r?\n+/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        for (const p of paras) {
+          parts.push(`<p class="tafsir-body">${escapeHtml(p)}</p>`);
+        }
+      }
+    }
+    sections.push(`<section class="ayah-block">${parts.join('\n')}</section>`);
+  }
+
+  if (doc.footerNote) {
+    sections.push(`<footer class="footer">${escapeHtml(doc.footerNote)}</footer>`);
+  }
+
+  return `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(doc.title)}</title>
+  <style>
+    body {
+      font-family: "Traditional Arabic", "Amiri", "Segoe UI", Tahoma, Arial, sans-serif;
+      direction: rtl;
+      text-align: right;
+      color: #111827;
+      background: #ffffff;
+      max-width: 820px;
+      margin: 24px auto;
+      padding: 0 20px 40px;
+      line-height: 1.9;
+      font-size: 18px;
+    }
+    .title {
+      text-align: center;
+      color: #0D7C5F;
+      font-size: 28px;
+      margin-bottom: 6px;
+    }
+    .subtitle {
+      text-align: center;
+      color: #4B5563;
+      font-size: 15px;
+      margin-top: 0;
+      padding-bottom: 12px;
+      border-bottom: 2px solid #C6E7D0;
+    }
+    .bismillah {
+      text-align: center;
+      color: #0D7C5F;
+      background: #EAF6EE;
+      padding: 10px 16px;
+      border-radius: 8px;
+      font-size: 22px;
+      font-weight: bold;
+      margin: 16px 0 20px;
+    }
+    .ayah-block {
+      margin-bottom: 22px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid #E5E7EB;
+    }
+    .ayah-label {
+      color: #0D7C5F;
+      font-weight: bold;
+      font-size: 15px;
+      margin-bottom: 6px;
+    }
+    .ayah-text {
+      background: #F4FBF7;
+      padding: 12px 16px;
+      border-radius: 8px;
+      text-align: center;
+      font-size: 23px;
+      font-weight: bold;
+      color: #090A0F;
+      margin-bottom: 10px;
+    }
+    .translation {
+      direction: ltr;
+      text-align: left;
+      color: #334155;
+      font-family: Calibri, Arial, sans-serif;
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 6px 0 10px;
+    }
+    .tafsir-source {
+      color: #9A7320;
+      font-weight: bold;
+      font-size: 16px;
+      margin: 8px 0 4px;
+    }
+    .tafsir-body {
+      margin: 0 0 8px;
+      text-align: justify;
+      color: #1F2937;
+    }
+    .footer {
+      text-align: center;
+      color: #6B7280;
+      font-size: 13px;
+      margin-top: 28px;
+    }
+  </style>
+</head>
+<body>
+${sections.join('\n')}
+</body>
+</html>`;
+}
