@@ -16,6 +16,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useApp } from '../../../context/AppContext';
 import { Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlAlign, rtlText, stripeBg } from '../../../constants/theme';
 import Header from '../../../components/ui/Header';
+import WordExportModal from '../../../components/quran/WordExportModal';
 import { quranData, Ayah } from '../../../data/quran';
 import { surahsMetadata } from '../../../data/metadata';
 import { getTafsirForAyah } from '../../../data/tafsir';
@@ -41,6 +42,7 @@ export default function SurahTafsirScreen() {
   const [showSurahPicker, setShowSurahPicker] = useState(false);
   const [surahSearch, setSurahSearch] = useState('');
   const [showSourcePicker, setShowSourcePicker] = useState(false);
+  const [showWordExport, setShowWordExport] = useState(false);
   const [showAyahText, setShowAyahText] = useState(true);
   const [tafsirFontSize, setTafsirFontSize] = useState(17);
 
@@ -442,6 +444,14 @@ export default function SurahTafsirScreen() {
             <Text style={styles.fontBtnText}>أ+</Text>
           </TouchableOpacity>
         </View>
+
+        <TouchableOpacity
+          style={[styles.pill, styles.pillInactive]}
+          onPress={() => setShowWordExport(true)}
+        >
+          <Ionicons name="document-attach-outline" size={15} color="#2563EB" />
+          <Text style={[styles.pillText, { color: '#2563EB' }]}>Word</Text>
+        </TouchableOpacity>
       </View>
 
       {/* Quick Source Tabs when multiple tafsirs are selected */}
@@ -570,6 +580,15 @@ export default function SurahTafsirScreen() {
           }
         />
       )}
+
+      {/* Word Export & Share Modal */}
+      <WordExportModal
+        visible={showWordExport}
+        onClose={() => setShowWordExport(false)}
+        surahId={activeSurahId}
+        defaultIncludeTafsir={true}
+        initialTafsirIds={displayedSourceIds}
+      />
 
       {/* Source Picker Modal */}
       <Modal

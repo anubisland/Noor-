@@ -10,6 +10,7 @@ import AyahView, { TafsirEntry } from '../../components/quran/AyahView';
 import MushafPageView, { getPageItemDimensions, PAGE_ASPECT_RATIO } from '../../components/quran/MushafPageView';
 import MushafSearchModal from '../../components/quran/MushafSearchModal';
 import MushafPageAyahsModal from '../../components/quran/MushafPageAyahsModal';
+import WordExportModal from '../../components/quran/WordExportModal';
 import AudioPlayer from '../../components/quran/AudioPlayer';
 import { quranData, getAyahsByPage, Ayah } from '../../data/quran';
 import { surahsMetadata } from '../../data/metadata';
@@ -61,6 +62,7 @@ export default function SurahScreen() {
   const [activeActionAyah, setActiveActionAyah] = useState<number | null>(null);
   const [repeatCount, setRepeatCount] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
+  const [showWordExport, setShowWordExport] = useState(false);
   const [showSurahPicker, setShowSurahPicker] = useState(false);
   const [surahSearchQuery, setSurahSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState<'list' | 'mushaf'>(initialMode === 'mushaf' ? 'mushaf' : 'list');
@@ -871,6 +873,17 @@ export default function SurahScreen() {
               </Text>
             </TouchableOpacity>
 
+            {/* Export / Share Word */}
+            <TouchableOpacity
+              style={[styles.toolbarPill, styles.toolbarPillInactive]}
+              onPress={() => setShowWordExport(true)}
+            >
+              <Ionicons name="share-outline" size={16} color="#2563EB" />
+              <Text style={[styles.toolbarPillText, { color: '#2563EB' }]}>
+                Word
+              </Text>
+            </TouchableOpacity>
+
             {/* Font Size controls */}
             <View style={styles.fontControlsInline}>
               <TouchableOpacity
@@ -1098,6 +1111,14 @@ export default function SurahScreen() {
         onSearch={() => { setMushafPickerPage(null); setShowMushafSearch(true); }}
       />
 
+      {/* Word Export & Share Modal */}
+      <WordExportModal
+        visible={showWordExport}
+        onClose={() => setShowWordExport(false)}
+        surahId={displaySurah?.id ?? surahId}
+        defaultIncludeTafsir={showTafsir}
+      />
+
       {/* Settings Modal */}
       <Modal visible={showSettings} transparent animationType="fade" onRequestClose={() => setShowSettings(false)}>
         <TouchableOpacity style={styles.modalOverlay} activeOpacity={1} onPress={() => setShowSettings(false)}>
@@ -1143,6 +1164,17 @@ export default function SurahScreen() {
             >
               <Text style={[styles.settingLabel, { color: colors.primary }]}>تفسير السورة كاملة</Text>
               <Ionicons name="document-text-outline" size={24} color={colors.primary} />
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.settingRow, { borderTopWidth: 1, borderTopColor: colors.borderLight }]}
+              onPress={() => {
+                setShowSettings(false);
+                setShowWordExport(true);
+              }}
+            >
+              <Text style={[styles.settingLabel, { color: '#2563EB' }]}>تصدير / مشاركة كملف Word</Text>
+              <Ionicons name="document-attach-outline" size={24} color="#2563EB" />
             </TouchableOpacity>
 
             {/* English Tafsir Selection */}

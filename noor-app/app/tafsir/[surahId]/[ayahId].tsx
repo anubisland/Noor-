@@ -6,6 +6,7 @@ import { useTheme } from '../../../context/ThemeContext';
 import { useApp } from '../../../context/AppContext';
 import {  Fonts, Spacing, BorderRadius, Shadows, rtlRow, rtlText } from '../../../constants/theme';
 import Header from '../../../components/ui/Header';
+import WordExportModal from '../../../components/quran/WordExportModal';
 import { quranData } from '../../../data/quran';
 import { surahsMetadata } from '../../../data/metadata';
 import { getTafsirForAyah } from '../../../data/tafsir';
@@ -32,6 +33,7 @@ export default function TafsirScreen() {
   // surah:ayah so navigating ayahs can never flash the previous ayah's text.
   const [remote, setRemote] = useState<Record<string, { status: 'loading' | 'ok' | 'error' | 'empty'; text: string }>>({});
   const [retryTick, setRetryTick] = useState(0);
+  const [showWordExport, setShowWordExport] = useState(false);
 
   useEffect(() => {
     fetchEnglishTafsir(surahId, ayahId, selectedEnglishTafsir).then(setEnTafsir);
@@ -175,18 +177,30 @@ export default function TafsirScreen() {
           </View>
         )}
 
-        {/* Full Surah Tafsir shortcut */}
-        <TouchableOpacity
-          style={[styles.fullSurahBtn, { backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
-          onPress={() => router.push(`/tafsir/surah/${surahId}`)}
-          activeOpacity={0.75}
-        >
-          <Ionicons name="document-text-outline" size={18} color={colors.primary} />
-          <Text style={[styles.fullSurahBtnText, { color: colors.primary }]}>
-            تفسير {surahMeta?.name ?? 'السورة'} كاملة
-          </Text>
-          <Ionicons name="chevron-back" size={16} color={colors.primary} />
-        </TouchableOpacity>
+        {/* Full Surah Tafsir & Word Export shortcuts */}
+        <View style={styles.quickActionRow}>
+          <TouchableOpacity
+            style={[styles.fullSurahBtn, { flex: 1, backgroundColor: colors.primaryLight, borderColor: colors.primary }]}
+            onPress={() => router.push(`/tafsir/surah/${surahId}`)}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="document-text-outline" size={18} color={colors.primary} />
+            <Text style={[styles.fullSurahBtnText, { color: colors.primary }]} numberOfLines={1}>
+              تفسير {surahMeta?.name ?? 'السورة'} كاملة
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.fullSurahBtn, { backgroundColor: '#EFF6FF', borderColor: '#2563EB' }]}
+            onPress={() => setShowWordExport(true)}
+            activeOpacity={0.75}
+          >
+            <Ionicons name="document-attach-outline" size={18} color="#2563EB" />
+            <Text style={[styles.fullSurahBtnText, { color: '#2563EB' }]}>
+              تصدير Word
+            </Text>
+          </TouchableOpacity>
+        </View>
 
         {/* View Mode Toggle */}
         <View style={[styles.viewToggle, { borderColor: colors.border }]}>
@@ -305,6 +319,15 @@ export default function TafsirScreen() {
 
         <View style={{ height: 40 }} />
       </ScrollView>
+
+      <WordExportModal
+        visible={showWordExport}
+        onClose={() => setShowWordExport(false)}
+        surahId={surahId}
+        initialFromAyah={ayahId}
+        initialToAyah={ayahId}
+        defaultIncludeTafsir={true}
+      />
     </View>
   );
 }
@@ -417,16 +440,21 @@ const styles = StyleSheet.create({
     fontSize: Fonts.sizes.sm,
     fontWeight: '700',
   },
+  quickActionRow: {
+    flexDirection: rtlRow,
+    alignItems: 'center',
+    gap: Spacing.sm,
+    marginBottom: Spacing.md,
+  },
   fullSurahBtn: {
     flexDirection: rtlRow,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: Spacing.sm,
+    gap: Spacing.xs,
     paddingVertical: Spacing.sm,
-    paddingHorizontal: Spacing.lg,
+    paddingHorizontal: Spacing.md,
     borderRadius: BorderRadius.lg,
     borderWidth: 1,
-    marginBottom: Spacing.md,
   },
   fullSurahBtnText: {
     fontSize: Fonts.sizes.sm,
