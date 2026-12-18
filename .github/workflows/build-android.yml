@@ -48,6 +48,8 @@ jobs:
       - name: Fix build configuration
         run: |
           echo "org.gradle.jvmargs=-Xmx4096m -XX:MaxMetaspaceSize=1024m" >> noor-app/android/gradle.properties
+          # Google Play requires new apps to target API 36 (Expo SDK 52 defaults to 35).
+          printf 'android.compileSdkVersion=36\nandroid.targetSdkVersion=36\n' >> noor-app/android/gradle.properties
           sed -i "s|classpath('org.jetbrains.kotlin:kotlin-gradle-plugin')|classpath('org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.25')|" noor-app/android/build.gradle
           mkdir -p noor-app/android/app/src/main/res/drawable
           cat > noor-app/android/app/src/main/res/drawable/splashscreen_logo.xml << 'SPLASH'
@@ -67,7 +69,17 @@ jobs:
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleRelease
+          ./gradlew assembleRelease bundleRelease
+
+      # Play takes an AAB, not an APK. Uploaded right after the build so it is
+      # available even when a later release step (changelog, tag) stops the run.
+      - name: Upload signed AAB for Google Play
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-aab
+          path: noor-app/android/app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Generate release tag
         id: tag
