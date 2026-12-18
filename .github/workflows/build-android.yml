@@ -43,7 +43,10 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
         run: |
           printf '%s' "$KEYSTORE_BASE64" > /tmp/keystore.b64
+          [ -n "$KEYSTORE_BASE64" ] || { echo "::error::RELEASE_KEYSTORE_BASE64 secret is empty"; exit 1; }
           base64 -d /tmp/keystore.b64 > noor-app/android/app/release.keystore
+          rm -f /tmp/keystore.b64
+          [ -s noor-app/android/app/release.keystore ] || { echo "::error::decoded keystore is empty"; exit 1; }
 
       - name: Fix build configuration
         run: |
@@ -84,6 +87,17 @@ jobs:
             echo "::error::AAB is signed with the debug key"; exit 1
           fi
           echo "$OUT" | grep -E "Owner:|SHA256:" | head -2
+
+      - name: Verify APK is release-signed
+        run: |
+          APK=noor-app/android/app/build/outputs/apk/release/app-release.apk
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          CERTS=$("$APKSIGNER" verify --print-certs "$APK")
+          echo "$CERTS" | grep -q "certificate DN:" || { echo "::error::APK is not signed"; exit 1; }
+          if echo "$CERTS" | grep -q "CN=Android Debug"; then
+            echo "::error::APK is signed with the debug key"; exit 1
+          fi
+          echo "$CERTS" | grep -E "certificate (DN|SHA-256)" | head -2
 
       - name: Upload signed AAB for Google Play
         uses: actions/upload-artifact@v4
