@@ -5,13 +5,17 @@
 // Named import: pako's ESM build (pako.mjs, used by the bundler) has NO default
 // export, so `import pako from 'pako'` yields an object without .ungzip at runtime.
 import { ungzip } from 'pako';
+import { Platform } from 'react-native';
+import { BASE_PATH } from '../constants/basePath';
 
 export const OFFLINE_TAFSIR_IDS = ['muyassar', 'jalalayn', 'baghawi'] as const;
 export const ONDEMAND_TAFSIR_IDS = ['sa3di', 'waseet', 'ibn-kathir', 'tabari', 'qurtubi'] as const;
 
-// Hosted alongside the app on GitHub Pages (same path the PWA is deployed to).
-// Works for both web (same origin) and Android (online) after deploy.
-const TAFSIR_BASE = 'https://anubisland.github.io/Noor-/tafsir/';
+// Hosted alongside the app (public/tafsir). Web fetches same-origin so it works
+// wherever the PWA is deployed; native apps use the GitHub Pages copy.
+const TAFSIR_BASE = Platform.OS === 'web'
+  ? `${BASE_PATH}/tafsir/`
+  : 'https://anubisland.github.io/Noor-/tafsir/';
 const FETCH_TIMEOUT_MS = 20000;
 
 export function isOnDemandSource(id: string): boolean {

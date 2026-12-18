@@ -10,6 +10,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { ThemeProvider } from '../context/ThemeContext';
 import { AppProvider } from '../context/AppContext';
 import { HifzProvider } from '../context/HifzContext';
+import { BASE_PATH } from '../constants/basePath';
 
 // Force RTL immediately at bundle evaluation time
 I18nManager.allowRTL(true);
@@ -56,8 +57,8 @@ export default function RootLayout() {
   useEffect(() => {
     if (Platform.OS === 'web' && typeof window !== 'undefined' && 'serviceWorker' in navigator) {
       window.addEventListener('load', () => {
-        const swPath = window.location.pathname.startsWith('/Noor-') ? '/Noor-/sw.js' : './sw.js';
-        const swScope = window.location.pathname.startsWith('/Noor-') ? '/Noor-/' : './';
+        const swPath = `${BASE_PATH}/sw.js`;
+        const swScope = `${BASE_PATH}/`;
         navigator.serviceWorker.register(swPath, { scope: swScope }).then(
           (reg) => {
             reg.update();
@@ -96,9 +97,9 @@ export default function RootLayout() {
           <title>نور القرآن الكريم - المصحف الشريف</title>
           <meta name="description" content="تطبيق نور القرآن الكريم - المصحف الشريف، المتشابهات، التفاسير، وأسباب النزول" />
           <meta name="theme-color" content="#FFFFFF" />
-          <link rel="manifest" href="/Noor-/manifest.json" />
-          <link rel="icon" type="image/png" href="/Noor-/favicon.png" />
-          <link rel="apple-touch-icon" href="/Noor-/icons/icon-192.png" />
+          <link rel="manifest" href={`${BASE_PATH}/manifest.json`} />
+          <link rel="icon" type="image/png" href={`${BASE_PATH}/favicon.png`} />
+          <link rel="apple-touch-icon" href={`${BASE_PATH}/icons/icon-192.png`} />
           <meta name="apple-mobile-web-app-capable" content="yes" />
           <meta name="apple-mobile-web-app-status-bar-style" content="default" />
           <meta name="apple-mobile-web-app-title" content="نور القرآن" />

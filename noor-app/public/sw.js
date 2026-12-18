@@ -1,14 +1,14 @@
 const CACHE_NAME = 'noor-al-quran-v2.8.0';
 
 const PRECACHE_ASSETS = [
-  '/Noor-/',
-  '/Noor-/index.html',
-  '/Noor-/manifest.json',
-  '/Noor-/favicon.png',
-  '/Noor-/icons/icon-192.png',
-  '/Noor-/icons/icon-512.png',
-  '/Noor-/icons/icon-maskable-192.png',
-  '/Noor-/icons/icon-maskable-512.png'
+  './',
+  './index.html',
+  './manifest.json',
+  './favicon.png',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/icon-maskable-192.png',
+  './icons/icon-maskable-512.png'
 ];
 
 // Install: Cache essential shell
@@ -53,7 +53,7 @@ self.addEventListener('fetch', (event) => {
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => {
-        return caches.match('/Noor-/index.html') || caches.match('/Noor-/');
+        return caches.match('./index.html') || caches.match('./');
       })
     );
     return;
