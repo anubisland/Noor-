@@ -38,7 +38,7 @@ export default function SurahPickerModal({ visible, onClose, onSelect, getCount,
         <View style={[styles.sheet, { backgroundColor: colors.background }]}>
           <View style={[styles.header, { borderBottomColor: colors.borderLight }]}>
             <Text style={[styles.title, { color: colors.text }]}>اختر السورة</Text>
-            <TouchableOpacity onPress={onClose}>
+            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="إغلاق">
               <Ionicons name="close" size={24} color={colors.text} />
             </TouchableOpacity>
           </View>

@@ -174,7 +174,7 @@ export default function MushafPageAyahsModal({
       <TouchableOpacity style={StyleSheet.absoluteFill} activeOpacity={1} onPress={onClose} />
       <View style={[styles.sheet, { backgroundColor: colors.background }]}>
           <View style={styles.header}>
-            <TouchableOpacity style={styles.headerBtn} onPress={onClose} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.headerBtn} onPress={onClose} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="إغلاق">
               <Ionicons name="close" size={22} color={colors.text} />
             </TouchableOpacity>
             <View style={styles.headerTitleWrap}>
@@ -182,11 +182,11 @@ export default function MushafPageAyahsModal({
               <Text style={[styles.headerSub, { color: colors.textSecondary }]}>اضغط على الآية لخياراتها، أو حدّدها كموضع توقف</Text>
             </View>
             {playingId > 0 && (
-              <TouchableOpacity style={[styles.headerBtn, { backgroundColor: 'rgba(231,76,60,0.12)' }]} onPress={stopPlay} activeOpacity={0.7}>
+              <TouchableOpacity style={[styles.headerBtn, { backgroundColor: 'rgba(231,76,60,0.12)' }]} onPress={stopPlay} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="إيقاف">
                 <Ionicons name="stop-circle" size={22} color={colors.error} />
               </TouchableOpacity>
             )}
-            <TouchableOpacity style={styles.headerBtn} onPress={onSearch} activeOpacity={0.7}>
+            <TouchableOpacity style={styles.headerBtn} onPress={onSearch} activeOpacity={0.7} accessibilityRole="button" accessibilityLabel="بحث">
               <Ionicons name="search" size={22} color={colors.primary} />
             </TouchableOpacity>
           </View>

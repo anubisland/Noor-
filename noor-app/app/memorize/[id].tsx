@@ -1037,14 +1037,14 @@ export default function MemorizeScreen() {
                             <TouchableOpacity
                               style={[styles.tasmiMicBtn, { backgroundColor: colors.secondary }]}
                               onPress={startTasmiListening}
-                            >
+                             accessibilityRole="button" accessibilityLabel="بدء التسجيل">
                               <Ionicons name="mic" size={28} color="#FFF" />
                             </TouchableOpacity>
                           ) : (
                             <TouchableOpacity
                               style={[styles.tasmiMicBtn, { backgroundColor: colors.error }]}
                               onPress={stopTasmiListening}
-                            >
+                             accessibilityRole="button" accessibilityLabel="إيقاف">
                               <Ionicons name="stop" size={28} color="#FFF" />
                             </TouchableOpacity>
                           )}

@@ -85,7 +85,7 @@ export default function MushafSearchModal({ visible, onClose, onJump }: MushafSe
 
         <View style={[styles.header, { backgroundColor: colors.primary }]}>
           <View style={styles.headerRow}>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} accessibilityRole="button" accessibilityLabel="إغلاق">
               <Ionicons name="close" size={24} color="#FFF" />
             </TouchableOpacity>
             <Text style={styles.headerTitle}>بحث في المصحف الورقي</Text>
