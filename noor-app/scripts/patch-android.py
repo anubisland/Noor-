@@ -85,3 +85,39 @@ print(f'Total bundled fonts in assets/fonts: {len(bundled)}')
 print(f'Bundled fonts list: {bundled}')
 
 print("--- Android Patch Script Completed ---")
+
+# 4. Release signing. `expo prebuild --clean` regenerates build.gradle with the
+# release build type signed by the debug key; point it at the release keystore.
+# Fails hard: a debug-signed release cannot update installs and must never ship.
+gradle_path = 'noor-app/android/app/build.gradle'
+with open(gradle_path, 'r', encoding='utf-8') as f:
+    gradle = f.read()
+
+release_config = '''
+        release {
+            // Left empty without the env vars, so assembleRelease fails on the
+            // missing storeFile while local debug builds keep working.
+            def ksPath = System.getenv('RELEASE_KEYSTORE_PATH')
+            if (ksPath) {
+                storeFile file(ksPath)
+                storePassword System.getenv('RELEASE_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('RELEASE_KEY_ALIAS')
+                keyPassword System.getenv('RELEASE_KEY_PASSWORD')
+            }
+        }'''
+
+debug_block_start = gradle.find('signingConfigs {')
+release_build_type = gradle.find('release {', gradle.find('buildTypes {'))
+if debug_block_start < 0 or release_build_type < 0:
+    raise SystemExit('ERROR: build.gradle layout changed; cannot add release signing')
+
+gradle = gradle.replace('signingConfigs {', 'signingConfigs {' + release_config, 1)
+release_build_type = gradle.find('release {', gradle.find('buildTypes {'))
+line_at = gradle.find('signingConfig signingConfigs.debug', release_build_type)
+if line_at < 0:
+    raise SystemExit('ERROR: release build type has no debug signingConfig line to replace')
+gradle = gradle[:line_at] + 'signingConfig signingConfigs.release' + gradle[line_at + len('signingConfig signingConfigs.debug'):]
+
+with open(gradle_path, 'w', encoding='utf-8') as f:
+    f.write(gradle)
+print('Patched build.gradle: release build type now uses the release keystore')
