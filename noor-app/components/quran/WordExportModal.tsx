@@ -334,7 +334,7 @@ export default function WordExportModal({
                   : `${surahMeta.name} • ${toArabicDigits(totalAyahs)} آية`}
               </Text>
             </View>
-            <TouchableOpacity onPress={onClose} style={styles.closeBtn}>
+            <TouchableOpacity onPress={onClose} style={styles.closeBtn} accessibilityRole="button" accessibilityLabel="إغلاق">
               <Ionicons name="close" size={22} color={colors.textSecondary} />
             </TouchableOpacity>
           </View>

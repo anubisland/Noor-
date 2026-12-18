@@ -57,7 +57,7 @@ export default function AudioPlayer({
           {repeatCount > 0 && <Text style={styles.repeatCount}>{repeatCount}</Text>}
         </TouchableOpacity>
 
-        <TouchableOpacity onPress={onStop} style={styles.controlBtn}>
+        <TouchableOpacity onPress={onStop} style={styles.controlBtn} accessibilityRole="button" accessibilityLabel="إيقاف">
           <Ionicons name="stop" size={20} color="rgba(255,255,255,0.8)" />
         </TouchableOpacity>
       </View>
