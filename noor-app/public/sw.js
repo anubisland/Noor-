@@ -1,8 +1,8 @@
 const CACHE_NAME = 'noor-al-quran-v2.8.6';
 
-const PRECACHE_ASSETS = [
-  './',
-  './index.html',
+// The app shell must cache or install fails (so offline fallback never silently breaks).
+const SHELL_ASSETS = ['./', './index.html'];
+const OPTIONAL_ASSETS = [
   './manifest.json',
   './favicon.png',
   './icons/icon-192.png',
@@ -11,13 +11,15 @@ const PRECACHE_ASSETS = [
   './icons/icon-maskable-512.png'
 ];
 
-// Install: Cache essential shell
+// Install: Cache essential shell, then icons best-effort
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn('Some assets could not be precached:', err);
-      });
+      return cache.addAll(SHELL_ASSETS).then(() => Promise.all(
+        OPTIONAL_ASSETS.map((asset) => cache.add(asset).catch((err) => {
+          console.warn('Could not precache', asset, err);
+        }))
+      ));
     }).then(() => self.skipWaiting())
   );
 });
