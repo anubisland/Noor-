@@ -77,6 +77,9 @@ jobs:
         run: |
           AAB=noor-app/android/app/build/outputs/bundle/release/app-release.aab
           OUT=$(keytool -printcert -jarfile "$AAB")
+          if ! echo "$OUT" | grep -q "Owner:"; then
+            echo "::error::AAB is not signed"; exit 1
+          fi
           if echo "$OUT" | grep -q "CN=Android Debug"; then
             echo "::error::AAB is signed with the debug key"; exit 1
           fi
