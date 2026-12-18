@@ -63,7 +63,7 @@ jobs:
       - name: Build Android APK
         working-directory: noor-app/android
         env:
-          RELEASE_KEYSTORE_PATH: app/release.keystore
+          RELEASE_KEYSTORE_PATH: release.keystore
           RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
@@ -73,6 +73,15 @@ jobs:
 
       # Play takes an AAB, not an APK. Uploaded right after the build so it is
       # available even when a later release step (changelog, tag) stops the run.
+      - name: Verify AAB is release-signed
+        run: |
+          AAB=noor-app/android/app/build/outputs/bundle/release/app-release.aab
+          OUT=$(keytool -printcert -jarfile "$AAB")
+          if echo "$OUT" | grep -q "CN=Android Debug"; then
+            echo "::error::AAB is signed with the debug key"; exit 1
+          fi
+          echo "$OUT" | grep -E "Owner:|SHA256:" | head -2
+
       - name: Upload signed AAB for Google Play
         uses: actions/upload-artifact@v4
         with:
