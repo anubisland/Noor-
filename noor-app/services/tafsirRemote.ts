@@ -12,10 +12,10 @@ export const OFFLINE_TAFSIR_IDS = ['muyassar', 'jalalayn', 'baghawi'] as const;
 export const ONDEMAND_TAFSIR_IDS = ['sa3di', 'waseet', 'ibn-kathir', 'tabari', 'qurtubi'] as const;
 
 // Hosted alongside the app (public/tafsir). Web fetches same-origin so it works
-// wherever the PWA is deployed; native apps use the GitHub Pages copy.
+// wherever the PWA is deployed; native apps use the noor-quran.elwazir.org copy.
 const TAFSIR_BASE = Platform.OS === 'web'
   ? `${BASE_PATH}/tafsir/`
-  : 'https://anubisland.github.io/Noor-/tafsir/';
+  : 'https://noor-quran.elwazir.org/tafsir/';
 const FETCH_TIMEOUT_MS = 20000;
 
 export function isOnDemandSource(id: string): boolean {
